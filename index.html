@@ -3,53 +3,74 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0d12" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Roadster: The Ramp</title>
   </head>
   <body>
     <canvas id="scene"></canvas>
 
     <div id="hud" class="hidden">
-      <section class="panel objectives">
-        <h2>Demo Night Run Sheet</h2>
-        <ol id="objectives"></ol>
-      </section>
+      <div class="topbar">
+        <section class="panel objectives" id="objectives-panel">
+          <button class="obj-toggle" id="objectives-toggle" type="button" aria-expanded="true" aria-controls="objectives">
+            <h2>Demo Night Run Sheet</h2>
+            <span class="obj-count" id="obj-count">0/5</span>
+            <span class="obj-caret" aria-hidden="true">▾</span>
+          </button>
+          <ol id="objectives"></ol>
+        </section>
 
-      <section class="panel scoreboard">
-        <div class="score-row"><span>Run</span><strong id="score">0</strong></div>
-        <div class="score-row dim"><span>Your best</span><strong id="best">0</strong></div>
-        <div class="score-row dim"><span>Rank</span><strong id="rank">—</strong></div>
-        <div class="score-row dim"><span>0–60</span><strong id="zero60">—</strong></div>
-      </section>
+        <div class="top-right">
+          <section class="panel scoreboard">
+            <div class="score-row"><span>Run</span><strong id="score">0</strong></div>
+            <div class="score-row dim"><span>Best</span><strong id="best">0</strong></div>
+            <div class="score-row dim desk"><span>Rank</span><strong id="rank">—</strong></div>
+            <div class="score-row dim desk"><span>0–60</span><strong id="zero60">—</strong></div>
+          </section>
+          <div class="tools touch-only">
+            <button type="button" data-tap="KeyR" aria-label="Reset car">↺</button>
+            <button type="button" data-tap="KeyF" class="text">FANS</button>
+            <button type="button" data-tap="KeyC" class="text">CAM</button>
+            <button type="button" data-tap="KeyH" aria-label="Pause and controls">❚❚</button>
+          </div>
+        </div>
+      </div>
 
       <div id="live-trick"></div>
       <div id="popups"></div>
 
-      <section class="panel gauge">
-        <div class="mode" id="mode">GROUND</div>
-        <div class="speed"><span id="speed">0</span><small>mph</small></div>
-        <div class="telemetry">
-          <div><span>G-force</span><strong id="t-g">1.0 G</strong></div>
-          <div><span>Altitude</span><strong id="t-alt">0 m</strong></div>
-          <div><span>Pitch</span><strong id="t-pitch">0°</strong></div>
-          <div><span>Roll</span><strong id="t-roll">0°</strong></div>
-        </div>
-      </section>
+      <div class="dash">
+        <section class="panel gauge">
+          <div class="readout">
+            <div class="mode" id="mode">GROUND</div>
+            <div class="speed"><span id="speed">0</span><small>mph</small></div>
+          </div>
+          <div class="telemetry">
+            <div><span>G-force</span><strong id="t-g">1.0 G</strong></div>
+            <div><span>Altitude</span><strong id="t-alt">0 m</strong></div>
+            <div><span>Pitch</span><strong id="t-pitch">0°</strong></div>
+            <div><span>Roll</span><strong id="t-roll">0°</strong></div>
+          </div>
+        </section>
 
-      <section class="panel systems">
-        <div class="sys-row">
-          <span>Air tank</span><strong id="air-kg">250 kg</strong>
-        </div>
-        <div class="bar"><div id="air-bar"></div></div>
-        <div class="chips">
-          <span class="chip" id="chip-fans">FANS</span>
-          <span class="chip" id="chip-main">THRUST</span>
-          <span class="chip" id="chip-lift">LIFT</span>
-        </div>
-        <div class="hint" id="cam-label">Camera: Chase</div>
-        <button class="help-btn" id="help-btn" type="button">Controls <kbd>H</kbd></button>
-      </section>
+        <section class="panel systems">
+          <div class="sys-row">
+            <span>Air tank</span><strong id="air-kg">250 kg</strong>
+          </div>
+          <div class="bar"><div id="air-bar"></div></div>
+          <div class="chips">
+            <span class="chip" id="chip-fans">FANS</span>
+            <span class="chip" id="chip-main">THRUST</span>
+            <span class="chip" id="chip-lift">LIFT</span>
+          </div>
+          <div class="hint" id="cam-label">Camera: Chase</div>
+          <button class="help-btn" id="help-btn" type="button">Controls <kbd>H</kbd></button>
+        </section>
+      </div>
 
       <div id="touch" aria-hidden="true">
         <div class="touch-left">
@@ -75,8 +96,9 @@
             hang upside down at the top, drive off the lip, and use the cold-gas thrusters
             to roll it back onto its wheels. Then, from a rolling start, fire the lift jets to kickflip over the entire Tesla lineup. No ramp needed.
           </p>
+          <p class="rotate-hint">Turn your phone sideways for the best view.</p>
           <div class="controls" data-controls></div>
-          <p class="fine">Tip: keep the fans on to stick to the wall. If you come off upside down, roll with A/D, then hold Space to cushion the drop.</p>
+          <p class="fine" data-tip></p>
         </div>
         <div class="col side">
           <form id="start-form" class="name-form" autocomplete="off">
@@ -96,8 +118,12 @@
           <p class="eyebrow">Paused</p>
           <h1 class="small">CONTROLS</h1>
           <div class="controls" data-controls></div>
-          <p class="fine">The Ramp: keep the fans on and you can stop anywhere on the wall. With the fans off you need speed; stall below vertical and you slide back down, stall past vertical and you fall. The Kickflip: no ramp, just a rolling start. Hold Space at the launch line, then roll with A/D.</p>
-          <button id="help-close" class="primary">Resume <kbd>H</kbd></button>
+          <div class="spots">
+            <button type="button" class="ghost" data-spot="0">Go to The Ramp</button>
+            <button type="button" class="ghost" data-spot="1">Go to The Kickflip</button>
+          </div>
+          <p class="fine" data-help-tip></p>
+          <button id="help-close" class="primary">Resume <kbd class="desk">H</kbd></button>
         </div>
         <div class="col side">
           <form class="name-form" data-rename autocomplete="off">
@@ -120,7 +146,7 @@
         <p class="lede" id="crash-reason">You hit the ground too hard.</p>
         <div class="run-result" id="run-result"></div>
         <section class="board compact" data-board data-board-limit="5"></section>
-        <button id="retry-btn" class="primary">Reset car <kbd>R</kbd></button>
+        <button id="retry-btn" class="primary">Reset car <kbd class="desk">R</kbd></button>
       </div>
     </div>
 

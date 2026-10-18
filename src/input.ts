@@ -34,6 +34,18 @@ export class Input {
       btn.addEventListener('pointercancel', off);
       btn.addEventListener('pointerleave', off);
     });
+
+    document.querySelectorAll<HTMLButtonElement>('button[data-tap]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.tap(btn.dataset.tap!);
+      });
+    });
+  }
+
+  /** Queue a one-shot key press, as if the key had just gone down. */
+  tap(code: string) {
+    this.pressed.add(code);
   }
 
   /** True once per physical key press. */

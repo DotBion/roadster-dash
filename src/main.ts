@@ -24,6 +24,16 @@ const CAM_LABEL: Record<CamMode, string> = { chase: 'Chase', broadcast: 'Broadca
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const touchUI = window.matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', touchUI);
+const TOUCH_WORDS: [RegExp, string][] = [
+  [/\bA\/D\b/g, '◀ ▶'],
+  [/\bW\/S\b/g, '▲ ▼'],
+  [/\bShift\b/g, 'THRUST'],
+  [/\bSpace\b/g, 'LIFT'],
+];
+const keyText = (s: string) => (touchUI ? TOUCH_WORDS.reduce((t, [re, w]) => t.replace(re, w), s) : s);
+
 const canvas = $<HTMLCanvasElement>('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -97,14 +107,22 @@ const hud = {
 
 function renderObjectives() {
   hud.objectives.innerHTML = OBJECTIVES.map(
-    (o) => `<li class="${state.done.has(o.id) ? 'done' : ''}"><span class="tick">${state.done.has(o.id) ? '✓' : ''}</span>${o.text}</li>`,
+    (o) => `<li class="${state.done.has(o.id) ? 'done' : ''}"><span class="tick">${state.done.has(o.id) ? '✓' : ''}</span>${keyText(o.text)}</li>`,
   ).join('');
+  $('obj-count').textContent = `${OBJECTIVES.filter((o) => state.done.has(o.id)).length}/${OBJECTIVES.length}`;
 }
+
+function setObjectivesOpen(open: boolean) {
+  $('objectives-panel').classList.toggle('collapsed', !open);
+  $('objectives-toggle').setAttribute('aria-expanded', String(open));
+}
+setObjectivesOpen(!touchUI);
+$('objectives-toggle').addEventListener('click', () => setObjectivesOpen($('objectives-panel').classList.contains('collapsed')));
 
 function popup(text: string, sub = '', tone: 'good' | 'big' | 'info' | 'bad' = 'good') {
   const el = document.createElement('div');
   el.className = `popup ${tone}`;
-  el.innerHTML = `<strong>${text}</strong>${sub ? `<span>${sub}</span>` : ''}`;
+  el.innerHTML = `<strong>${keyText(text)}</strong>${sub ? `<span>${keyText(sub)}</span>` : ''}`;
   hud.popups.prepend(el);
   while (hud.popups.children.length > 4) hud.popups.lastElementChild?.remove();
   setTimeout(() => el.classList.add('out'), 2600);
@@ -275,7 +293,7 @@ const listener: VehicleListener = {
     audio.bang();
     particles.burst(vehicle.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 120, 14, 0xffa040, 0.5, 0.9);
     particles.burst(vehicle.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 60, 5, 0x55575c, 2.4, 2.4, 0.6);
-    $('crash-reason').textContent = reason;
+    $('crash-reason').textContent = keyText(reason);
     const result = $('run-result');
     result.innerHTML = state.score > 0 ? 'Posting your score…' : 'No points this run.';
     $('crash').classList.remove('hidden');
@@ -556,8 +574,25 @@ const CONTROLS: [string[], string, string?][] = [
   [['M'], 'Mute'],
   [['H'], 'Show / hide controls'],
 ];
+const TOUCH_CONTROLS: [string[], string, string?][] = [
+  [['▲', '▼'], 'Throttle / brake', 'air: pitch'],
+  [['◀', '▶'], 'Steer', 'air: barrel roll'],
+  [['THRUST'], 'Rear thrusters', '0–60 in <1 s'],
+  [['LIFT'], 'Lift jets', 'launch, hover, soft landings'],
+  [['FANS'], 'Fan suction on/off'],
+  [['CAM'], 'Cycle camera'],
+  [['↺'], 'Reset car'],
+  [['❚❚'], 'Pause and controls'],
+];
+$('help-close').innerHTML = touchUI ? 'Resume' : 'Resume <kbd>H</kbd>';
+document.querySelector<HTMLElement>('[data-tip]')!.textContent = keyText(
+  'Tip: keep the fans on to stick to the wall. If you come off upside down, roll with A/D, then hold Space to cushion the drop.',
+);
+document.querySelector<HTMLElement>('[data-help-tip]')!.textContent = keyText(
+  'The Ramp: keep the fans on and you can stop anywhere on the wall. With the fans off you need speed; stall below vertical and you slide back down, stall past vertical and you fall. The Kickflip: no ramp, just a rolling start. Hold Space at the launch line, then roll with A/D.',
+);
 document.querySelectorAll<HTMLElement>('[data-controls]').forEach((el) => {
-  el.innerHTML = CONTROLS.map(
+  el.innerHTML = (touchUI ? TOUCH_CONTROLS : CONTROLS).map(
     ([keys, label, note]) => `<div>${keys.map((k) => `<kbd>${k}</kbd>`).join('')} ${label}${note ? ` <em>(${note})</em>` : ''}</div>`,
   ).join('');
 });
@@ -665,7 +700,7 @@ $('start-form').addEventListener('submit', (e) => {
   state.started = true;
   $('start').classList.add('hidden');
   hud.root.classList.remove('hidden');
-  if (window.matchMedia('(pointer: coarse)').matches) $('touch').classList.add('show');
+  if (touchUI) $('touch').classList.add('show');
   audio.start();
   respawn(0);
   popup('The Ramp', 'Floor it. Fans keep you on the wall.', 'info');
@@ -673,6 +708,12 @@ $('start-form').addEventListener('submit', (e) => {
 $('retry-btn').addEventListener('click', () => respawn());
 $('help-btn').addEventListener('click', () => setHelp(true));
 $('help-close').addEventListener('click', () => setHelp(false));
+document.querySelectorAll<HTMLButtonElement>('[data-spot]').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    setHelp(false);
+    input.tap(`Digit${Number(btn.dataset.spot) + 1}`);
+  }),
+);
 document.querySelector<HTMLFormElement>('[data-rename]')!.addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.currentTarget as HTMLFormElement;

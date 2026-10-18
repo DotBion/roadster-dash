@@ -58,8 +58,35 @@ body {
   width: 300px;
 }
 
+.topbar,
+.top-right,
+.dash {
+  display: contents;
+}
+
+.touch-only {
+  display: none;
+}
+
+.obj-toggle {
+  appearance: none;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
 .objectives h2 {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -67,9 +94,31 @@ body {
   font-weight: 600;
 }
 
+.obj-count {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.obj-caret {
+  font-size: 11px;
+  color: var(--dim);
+  transition: transform 0.15s;
+}
+
+.objectives.collapsed .obj-caret {
+  transform: rotate(-90deg);
+}
+
+.objectives.collapsed ol {
+  display: none;
+}
+
 .objectives ol {
   list-style: none;
-  margin: 0;
+  margin: 8px 0 0;
   padding: 0;
   display: grid;
   gap: 6px;
@@ -667,6 +716,24 @@ button.primary kbd {
   background: rgba(0, 0, 0, 0.2);
 }
 
+.spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 6px;
+}
+
+.spots .ghost {
+  padding: 10px 14px;
+}
+
+.rotate-hint {
+  display: none;
+  margin: -6px 0 16px;
+  font-size: 13px;
+  color: var(--blue);
+}
+
 .fine {
   margin: 16px 0 0;
   font-size: 12px;
@@ -791,5 +858,268 @@ button.primary kbd {
   #touch button {
     width: 56px;
     height: 56px;
+  }
+}
+
+/* ---------- Phones and tablets ---------- */
+
+body.touch {
+  --inset-t: env(safe-area-inset-top, 0px);
+  --inset-r: env(safe-area-inset-right, 0px);
+  --inset-b: env(safe-area-inset-bottom, 0px);
+  --inset-l: env(safe-area-inset-left, 0px);
+  --btn: 68px;
+  --btn-small: 46px;
+  --pad-height: calc(var(--btn) + var(--btn-small) + 8px);
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+body.touch #scene {
+  touch-action: none;
+}
+
+body.touch .desk,
+body.touch #chip-main,
+body.touch #chip-lift,
+body.touch .systems .hint,
+body.touch .help-btn {
+  display: none;
+}
+
+body.touch .topbar {
+  display: flex;
+  position: absolute;
+  top: calc(var(--inset-t) + 8px);
+  left: calc(var(--inset-l) + 8px);
+  right: calc(var(--inset-r) + 8px);
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+body.touch .topbar .panel,
+body.touch .dash .panel {
+  position: static;
+}
+
+body.touch .objectives {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  padding: 10px 12px;
+}
+
+body.touch .objectives:not(.collapsed) {
+  flex: 1 1 auto;
+}
+
+body.touch .objectives h2 {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.touch .objectives li {
+  font-size: 12px;
+}
+
+body.touch .top-right {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+body.touch .scoreboard {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+body.touch .score-row {
+  gap: 6px;
+  font-size: 10px;
+}
+
+body.touch .score-row strong {
+  font-size: 18px;
+}
+
+body.touch .score-row.dim strong {
+  font-size: 14px;
+}
+
+body.touch .tools {
+  display: flex;
+  gap: 6px;
+}
+
+.tools button {
+  pointer-events: auto;
+  min-width: 42px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #fff;
+  font: 700 16px/1 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  touch-action: manipulation;
+}
+
+.tools button.text {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.tools button:active {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+body.touch .dash {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: absolute;
+  left: calc(var(--inset-l) + 8px);
+  right: calc(var(--inset-r) + 8px);
+  bottom: calc(var(--inset-b) + var(--pad-height) + 22px);
+}
+
+body.touch .gauge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+body.touch .readout {
+  flex: none;
+  min-width: 74px;
+}
+
+body.touch .mode {
+  font-size: 9px;
+}
+
+body.touch .speed span {
+  font-size: 30px;
+}
+
+body.touch .speed small {
+  font-size: 10px;
+}
+
+body.touch .telemetry {
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+
+body.touch .telemetry span {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+body.touch .telemetry strong {
+  font-size: 14px;
+}
+
+body.touch .systems {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  padding: 7px 12px;
+}
+
+body.touch .sys-row {
+  flex: none;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+body.touch .bar {
+  flex: 1;
+  margin: 0;
+}
+
+body.touch .chips {
+  flex: none;
+}
+
+body.touch .chip {
+  font-size: 9px;
+  padding: 3px 7px;
+}
+
+body.touch #touch {
+  bottom: calc(var(--inset-b) + 12px);
+  padding: 0 calc(var(--inset-r) + 12px) 0 calc(var(--inset-l) + 12px);
+  align-items: flex-end;
+}
+
+body.touch #touch button {
+  width: var(--btn);
+  height: var(--btn);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body.touch #touch .touch-right {
+  display: grid;
+  grid-template-columns: repeat(2, var(--btn));
+  gap: 8px;
+}
+
+body.touch #touch button.small {
+  height: var(--btn-small);
+}
+
+body.touch #popups {
+  top: 30%;
+}
+
+body.touch .overlay {
+  padding: calc(var(--inset-t) + 16px) calc(var(--inset-r) + 16px) calc(var(--inset-b) + 16px) calc(var(--inset-l) + 16px);
+}
+
+@media (orientation: portrait) {
+  body.touch .rotate-hint {
+    display: block;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  body.touch {
+    --btn: 60px;
+    --btn-small: 40px;
+  }
+  body.touch .dash {
+    left: 50%;
+    right: auto;
+    bottom: calc(var(--inset-b) + 10px);
+    transform: translateX(-50%);
+    width: min(500px, calc(100vw - 4 * var(--btn) - 64px - var(--inset-l) - var(--inset-r)));
+  }
+  body.touch .objectives li {
+    font-size: 11px;
+  }
+  body.touch .objectives:not(.collapsed) {
+    flex: 0 1 340px;
   }
 }
