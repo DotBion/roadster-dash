@@ -61,9 +61,9 @@ export class RoadsterModel {
 
   constructor() {
     const paint = new THREE.MeshPhysicalMaterial({
-      color: 0xd9dde2,
-      metalness: 0.85,
-      roughness: 0.28,
+      color: 0xe4e7eb,
+      metalness: 0.6,
+      roughness: 0.3,
       clearcoat: 1,
       clearcoatRoughness: 0.08,
     });
@@ -146,14 +146,14 @@ export class RoadsterModel {
     this.body.add(diffuser);
 
     const bar = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.045, 0.05), this.lightBar);
-    bar.position.set(0, 0.78, -2.25);
+    bar.position.set(0, 0.78, -2.32);
     this.body.add(bar);
 
     const plate = new THREE.Mesh(
       new THREE.PlaneGeometry(0.42, 0.14),
       new THREE.MeshStandardMaterial({ map: this.plateTexture(), roughness: 0.6 }),
     );
-    plate.position.set(0, 0.62, -2.255);
+    plate.position.set(0, 0.62, -2.315);
     plate.rotation.y = Math.PI;
     this.body.add(plate);
 
