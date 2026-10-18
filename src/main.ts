@@ -172,6 +172,10 @@ async function endRun(): Promise<string> {
   const result = await board.submit(driver, score);
   if (!result) return '';
   boardState = result;
+  if (result.best !== null && result.best > state.best) {
+    state.best = result.best;
+    persist();
+  }
   renderBoards();
   const where = result.mode === 'global' ? 'globally' : 'on this device';
   const rank = result.rank ? `#${result.rank} ${where}` : '';
