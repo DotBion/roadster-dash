@@ -374,7 +374,8 @@ li.done .tick {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-items: safe center;
+  overflow-y: auto;
   padding: 20px;
   background: radial-gradient(ellipse at center, rgba(5, 6, 10, 0.35), rgba(5, 6, 10, 0.85));
 }
@@ -393,6 +394,183 @@ li.done .tick {
 .card.compact {
   width: min(440px, 100%);
   text-align: center;
+}
+
+.card.wide {
+  width: min(1040px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 32px;
+}
+
+.col.side {
+  border-left: 1px solid var(--line);
+  padding-left: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.name-form {
+  display: grid;
+  gap: 8px;
+}
+
+.name-form label {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.name-form input {
+  width: 100%;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 12px 14px;
+  outline: none;
+  user-select: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.name-form input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(108, 196, 255, 0.2);
+}
+
+.name-form .inline {
+  display: flex;
+  gap: 8px;
+}
+
+.name-form .primary {
+  margin-top: 6px;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.45;
+}
+
+.field-hint.error {
+  color: #ff7b7f;
+}
+
+button.ghost {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 0 16px;
+}
+
+button.ghost:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.board h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.board h3 em {
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.board ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.board li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.board li:nth-child(-n + 3) .pos {
+  color: #ffd27a;
+}
+
+.board li.me {
+  background: rgba(232, 33, 39, 0.16);
+  outline: 1px solid rgba(232, 33, 39, 0.45);
+}
+
+.board li.gap {
+  margin-top: 6px;
+}
+
+.board .pos {
+  font-weight: 700;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.board .who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board .pts {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-empty,
+.board-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.board-note {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.board.compact {
+  text-align: left;
+  margin: 0 0 20px;
+}
+
+.run-result {
+  margin: -6px 0 18px;
+  font-size: 14px;
+  color: #dfe5ee;
+}
+
+.run-result strong {
+  color: #fff;
+  font-size: 16px;
 }
 
 .eyebrow {
@@ -538,6 +716,19 @@ button.primary kbd {
 #touch button.active {
   background: var(--red);
   border-color: var(--red);
+}
+
+@media (max-width: 860px) {
+  .card.wide {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .col.side {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+  }
 }
 
 @media (max-width: 760px) {

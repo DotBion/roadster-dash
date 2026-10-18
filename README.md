@@ -40,6 +40,17 @@ Then open http://localhost:47321.
 
 Touch devices get on-screen buttons. The HUD shows speed, G-force, altitude, pitch and roll.
 
+## Leaderboard
+
+Players enter a driver name on the start screen; it can be changed later in the controls panel (`H`). A run ends when you wreck, press `R`, or switch spawns. Its score is posted, and the next run starts from zero. Each name keeps only its best score.
+
+- **API**: `api/leaderboard.ts` is a Vercel Function (`GET` returns the top 20, `POST { name, score }` records a run). It stores scores in a Redis sorted set through Upstash's REST API.
+- **Storage setup on Vercel**: in your Vercel project, open **Storage** (or the Marketplace), add **Upstash Redis** (the free tier is enough), and connect it to the project. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), then redeploy. Until storage is connected, the API answers `503` and the game falls back to a leaderboard saved on each player's device.
+- **Local development**: `npm run dev` serves the same API from a Vite plugin. It uses Redis if those variables are set, otherwise a JSON file at `.data/leaderboard.json` (gitignored).
+- **Static hosts** (GitHub Pages and similar) have no API, so they always use the on-device leaderboard.
+
+Names are limited to 16 letters, numbers, spaces, dots, dashes and underscores, and scores are capped at 250,000. Scores are calculated in the browser, so a determined player could post a fake one. Treat the board as a fun leaderboard, not a tamper-proof one.
+
 ## Run sheet (objectives)
 
 1. Climb the vertical wall of The Ramp.
@@ -57,5 +68,8 @@ Your progress and best score are saved in `localStorage`.
 - `src/carModel.ts`: the procedural Roadster model and thruster plumes.
 - `src/world.ts`: the environment, The Ramp, the launch line, Tesla lineup, crowd, colliders and spawn points.
 - `src/main.ts`: game loop, cameras, stunt detection and scoring, and the HUD.
+- `src/leaderboard.ts`: client for the leaderboard API with the on-device fallback.
+- `api/leaderboard.ts`: the leaderboard Vercel Function and its Redis store.
+- `vite.config.ts`: serves the leaderboard API during `npm run dev`.
 - `src/audio.ts`: synthesized motor, thruster and fan sounds.
 - `src/particles.ts`: vapor, dust and spark particles.

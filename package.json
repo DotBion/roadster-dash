@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 47321"
   },
   "devDependencies": {
+    "@types/node": "^26.6.5",
     "@types/three": "^0.186.0",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"

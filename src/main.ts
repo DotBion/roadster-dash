@@ -8,6 +8,7 @@ import { Input } from './input';
 import { GameAudio } from './audio';
 import { Particles } from './particles';
 import type { RampPath } from './track';
+import { Leaderboard, sanitizeName, saveName, savedName, type BoardState } from './leaderboard';
 
 type ObjectiveId = 'wall' | 'inverted' | 'loopExit' | 'kickflip' | 'zero60';
 const OBJECTIVES: { id: ObjectiveId; text: string }[] = [
@@ -75,6 +76,7 @@ const hud = {
   objectives: $('objectives'),
   score: $('score'),
   best: $('best'),
+  rank: $('rank'),
   zero60: $('zero60'),
   live: $('live-trick'),
   popups: $('popups'),
@@ -114,6 +116,77 @@ function addScore(points: number) {
     state.best = state.score;
     persist();
   }
+}
+
+// ---------- Leaderboard ----------
+const board = new Leaderboard();
+let boardState: BoardState | null = null;
+let driver = sanitizeName(savedName()) ?? '';
+
+const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function renderBoards() {
+  document.querySelectorAll<HTMLElement>('[data-board]').forEach((el) => {
+    const limit = Number(el.dataset.boardLimit ?? 10);
+    if (!boardState) {
+      el.innerHTML = `<h3>Leaderboard</h3><p class="board-empty">Loading scores…</p>`;
+      return;
+    }
+    const { mode, entries } = boardState;
+    const title = mode === 'global' ? 'Global leaderboard' : 'Leaderboard <em>· this device</em>';
+    const note =
+      mode === 'local'
+        ? '<p class="board-note">The online leaderboard isn’t reachable here, so scores are saved on this device.</p>'
+        : '';
+    const shown = entries.slice(0, limit);
+    const mineIndex = entries.findIndex((e) => e.name === driver);
+    const rows = shown
+      .map(
+        (e, i) =>
+          `<li class="${e.name === driver ? 'me' : ''}"><span class="pos">${i + 1}</span><span class="who">${escapeHtml(e.name)}</span><span class="pts">${e.score.toLocaleString()}</span></li>`,
+      )
+      .join('');
+    const extra =
+      mineIndex >= limit
+        ? `<li class="me gap"><span class="pos">${mineIndex + 1}</span><span class="who">${escapeHtml(driver)}</span><span class="pts">${entries[mineIndex].score.toLocaleString()}</span></li>`
+        : '';
+    const body = shown.length
+      ? `<ol>${rows}${extra}</ol>`
+      : '<p class="board-empty">No scores yet. Land a stunt and wreck (or press R) to post the first one.</p>';
+    el.innerHTML = `<h3>${title}</h3>${body}${note}`;
+  });
+  const myRank = boardState?.rank ?? (boardState ? boardState.entries.findIndex((e) => e.name === driver) + 1 || null : null);
+  hud.rank.textContent = myRank ? `#${myRank}` : '—';
+}
+
+async function refreshBoard() {
+  boardState = await board.load();
+  renderBoards();
+}
+
+/** Ends the current run: banks its score on the leaderboard and starts the next run from zero. */
+async function endRun(): Promise<string> {
+  const score = state.score;
+  state.score = 0;
+  if (score <= 0) return '';
+  const result = await board.submit(driver, score);
+  if (!result) return '';
+  boardState = result;
+  renderBoards();
+  const where = result.mode === 'global' ? 'globally' : 'on this device';
+  const rank = result.rank ? `#${result.rank} ${where}` : '';
+  const pb = result.best !== null && result.best === score ? 'New personal best!' : result.best ? `Your best: ${result.best.toLocaleString()}` : '';
+  return [`Run score <strong>${score.toLocaleString()}</strong>`, rank, pb].filter(Boolean).join(' · ');
+}
+
+function setDriver(raw: string): boolean {
+  const name = sanitizeName(raw);
+  if (!name) return false;
+  driver = name;
+  saveName(name);
+  document.querySelectorAll<HTMLInputElement>('[data-name-input]').forEach((i) => (i.value = name));
+  renderBoards();
+  return true;
 }
 
 function complete(id: ObjectiveId) {
@@ -198,13 +271,22 @@ const listener: VehicleListener = {
     particles.burst(vehicle.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 120, 14, 0xffa040, 0.5, 0.9);
     particles.burst(vehicle.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 60, 5, 0x55575c, 2.4, 2.4, 0.6);
     $('crash-reason').textContent = reason;
+    const result = $('run-result');
+    result.innerHTML = state.score > 0 ? 'Posting your score…' : 'No points this run.';
     $('crash').classList.remove('hidden');
+    void endRun().then((text) => {
+      if (text) result.innerHTML = text;
+    });
   },
 };
 
 const vehicle = new Vehicle(world.ramps, world.colliders, listener);
 
 function respawn(index = state.spawn) {
+  if (state.started && vehicle.mode !== 'wrecked' && state.score > 0) {
+    const banked = state.score;
+    void endRun().then((text) => text && popup(`Run banked: ${banked.toLocaleString()}`, text.replace(/<[^>]+>/g, ''), 'info'));
+  }
   state.spawn = index;
   const sp = world.spawns[index];
   vehicle.reset(sp.pos, sp.yaw);
@@ -478,6 +560,7 @@ document.querySelectorAll<HTMLElement>('[data-controls]').forEach((el) => {
 function setHelp(open: boolean) {
   state.paused = open;
   $('help').classList.toggle('hidden', !open);
+  if (open) void refreshBoard();
   input.clearPressed();
 }
 
@@ -559,7 +642,20 @@ window.addEventListener('resize', () => {
   particles.setScale(window.innerHeight);
 });
 
-$('start-btn').addEventListener('click', () => {
+$('start-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const field = $<HTMLInputElement>('driver-name');
+  if (!field.value.trim()) field.value = `Driver ${Math.floor(1000 + Math.random() * 9000)}`;
+  if (!setDriver(field.value)) {
+    const hint = field.parentElement?.querySelector<HTMLElement>('[data-name-hint]');
+    if (hint) {
+      hint.textContent = 'Use letters, numbers, spaces, dots, dashes or underscores.';
+      hint.classList.add('error');
+    }
+    field.focus();
+    return;
+  }
+  field.blur();
   state.started = true;
   $('start').classList.add('hidden');
   hud.root.classList.remove('hidden');
@@ -571,6 +667,22 @@ $('start-btn').addEventListener('click', () => {
 $('retry-btn').addEventListener('click', () => respawn());
 $('help-btn').addEventListener('click', () => setHelp(true));
 $('help-close').addEventListener('click', () => setHelp(false));
+document.querySelector<HTMLFormElement>('[data-rename]')!.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.currentTarget as HTMLFormElement;
+  const field = form.querySelector<HTMLInputElement>('input')!;
+  const hint = form.querySelector<HTMLElement>('[data-name-hint]')!;
+  const ok = setDriver(field.value);
+  hint.textContent = ok ? `Saved. Your next run posts as ${driver}.` : 'Use 1–16 letters, numbers, spaces, dots, dashes or underscores.';
+  hint.classList.toggle('error', !ok);
+  if (ok) field.blur();
+});
+document.querySelectorAll<HTMLInputElement>('[data-name-input]').forEach((i) => (i.value = driver));
+window.addEventListener('pagehide', () => {
+  if (state.score > 0) board.beacon(driver, state.score);
+});
+renderBoards();
+void refreshBoard();
 
 renderObjectives();
 respawn(0);

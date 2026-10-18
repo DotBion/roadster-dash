@@ -17,8 +17,9 @@
       </section>
 
       <section class="panel scoreboard">
-        <div class="score-row"><span>Score</span><strong id="score">0</strong></div>
-        <div class="score-row dim"><span>Best</span><strong id="best">0</strong></div>
+        <div class="score-row"><span>Run</span><strong id="score">0</strong></div>
+        <div class="score-row dim"><span>Your best</span><strong id="best">0</strong></div>
+        <div class="score-row dim"><span>Rank</span><strong id="rank">—</strong></div>
         <div class="score-row dim"><span>0–60</span><strong id="zero60">—</strong></div>
       </section>
 
@@ -65,27 +66,50 @@
     </div>
 
     <div id="start" class="overlay">
-      <div class="card">
-        <p class="eyebrow">Tesla × SpaceX · Waco, Texas</p>
-        <h1>ROADSTER<span>: THE RAMP</span></h1>
-        <p class="lede">
-          Recreate the reveal-night stunts. Climb the multi-story ramp on 2 G of fan suction,
-          hang upside down at the top, drive off the lip, and use the cold-gas thrusters
-          to roll it back onto its wheels. Then, from a rolling start, fire the lift jets to kickflip over the entire Tesla lineup. No ramp needed.
-        </p>
-        <div class="controls" data-controls></div>
-        <button id="start-btn" class="primary">Start engine</button>
-        <p class="fine">Tip: keep the fans on to stick to the wall. If you come off upside down, roll with A/D, then hold Space to cushion the drop.</p>
+      <div class="card wide">
+        <div class="col">
+          <p class="eyebrow">Tesla × SpaceX · Waco, Texas</p>
+          <h1>ROADSTER<span>: THE RAMP</span></h1>
+          <p class="lede">
+            Recreate the reveal-night stunts. Climb the multi-story ramp on 2 G of fan suction,
+            hang upside down at the top, drive off the lip, and use the cold-gas thrusters
+            to roll it back onto its wheels. Then, from a rolling start, fire the lift jets to kickflip over the entire Tesla lineup. No ramp needed.
+          </p>
+          <div class="controls" data-controls></div>
+          <p class="fine">Tip: keep the fans on to stick to the wall. If you come off upside down, roll with A/D, then hold Space to cushion the drop.</p>
+        </div>
+        <div class="col side">
+          <form id="start-form" class="name-form" autocomplete="off">
+            <label for="driver-name">Driver name</label>
+            <input id="driver-name" data-name-input name="driver" maxlength="16" placeholder="e.g. Starman" spellcheck="false" />
+            <p class="field-hint" data-name-hint>Your name goes on the leaderboard. Up to 16 letters, numbers, spaces, dots, dashes or underscores.</p>
+            <button id="start-btn" type="submit" class="primary">Start engine</button>
+          </form>
+          <section class="board" data-board></section>
+        </div>
       </div>
     </div>
 
     <div id="help" class="overlay hidden">
-      <div class="card">
-        <p class="eyebrow">Paused</p>
-        <h1 class="small">CONTROLS</h1>
-        <div class="controls" data-controls></div>
-        <button id="help-close" class="primary">Resume <kbd>H</kbd></button>
-        <p class="fine">The Ramp: keep the fans on and you can stop anywhere on the wall. With the fans off you need speed; stall below vertical and you slide back down, stall past vertical and you fall. The Kickflip: no ramp, just a rolling start. Hold Space at the launch line, then roll with A/D.</p>
+      <div class="card wide">
+        <div class="col">
+          <p class="eyebrow">Paused</p>
+          <h1 class="small">CONTROLS</h1>
+          <div class="controls" data-controls></div>
+          <p class="fine">The Ramp: keep the fans on and you can stop anywhere on the wall. With the fans off you need speed; stall below vertical and you slide back down, stall past vertical and you fall. The Kickflip: no ramp, just a rolling start. Hold Space at the launch line, then roll with A/D.</p>
+          <button id="help-close" class="primary">Resume <kbd>H</kbd></button>
+        </div>
+        <div class="col side">
+          <form class="name-form" data-rename autocomplete="off">
+            <label for="driver-rename">Driver name</label>
+            <div class="inline">
+              <input id="driver-rename" data-name-input maxlength="16" placeholder="e.g. Starman" spellcheck="false" />
+              <button type="submit" class="ghost">Save</button>
+            </div>
+            <p class="field-hint" data-name-hint>Applies to your next run.</p>
+          </form>
+          <section class="board" data-board></section>
+        </div>
       </div>
     </div>
 
@@ -94,6 +118,8 @@
         <p class="eyebrow danger">Not safety optimized</p>
         <h1 class="small">WRECKED</h1>
         <p class="lede" id="crash-reason">You hit the ground too hard.</p>
+        <div class="run-result" id="run-result"></div>
+        <section class="board compact" data-board data-board-limit="5"></section>
         <button id="retry-btn" class="primary">Reset car <kbd>R</kbd></button>
       </div>
     </div>
