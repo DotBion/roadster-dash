@@ -51,6 +51,17 @@ Players enter a driver name on the start screen; it can be changed later in the 
 
 Names are limited to 16 letters, numbers, spaces, dots, dashes and underscores, and scores are capped at 250,000. Scores are calculated in the browser, so a determined player could post a fake one. Treat the board as a fun leaderboard, not a tamper-proof one.
 
+## Visitor tracking (internal)
+
+There are two layers, and both are private to you.
+
+1. **Vercel Web Analytics**: page views and visitors, with charts, in the Vercel dashboard. Turn it on in your Vercel project under **Analytics → Enable**. It's cookie-free, and the script is already included (`@vercel/analytics` in `src/analytics.ts`).
+2. **Game stats endpoint**: `api/stats.ts` counts visits, unique visitors (one random ID per browser, counted approximately with Redis HyperLogLog), games started, runs posted, and drivers on the leaderboard, both in total and per day. Counters are stored in the same Upstash Redis database as the leaderboard; daily counters expire after 120 days, and no IP addresses or names are stored. To read them:
+   - In Vercel, go to **Settings → Environment Variables** and add `STATS_KEY` set to a long random secret (for example, the output of `openssl rand -hex 24`). Then redeploy.
+   - Open `https://<your-site>/api/stats?key=<STATS_KEY>&days=30`, or run `curl -H "Authorization: Bearer <STATS_KEY>" https://<your-site>/api/stats`.
+
+   Without `STATS_KEY`, the endpoint keeps recording but refuses to show the numbers.
+
 ## Run sheet (objectives)
 
 1. Climb the vertical wall of The Ramp.
@@ -70,6 +81,8 @@ Your progress and best score are saved in `localStorage`.
 - `src/main.ts`: game loop, cameras, stunt detection and scoring, and the HUD.
 - `src/leaderboard.ts`: client for the leaderboard API with the on-device fallback.
 - `api/leaderboard.ts`: the leaderboard Vercel Function and its Redis store.
-- `vite.config.ts`: serves the leaderboard API during `npm run dev`.
+- `api/stats.ts`: private visit, visitor and game-start counters.
+- `src/analytics.ts`: Vercel Web Analytics and the stats pings.
+- `vite.config.ts`: serves the `api/` functions during `npm run dev`.
 - `src/audio.ts`: synthesized motor, thruster and fan sounds.
 - `src/particles.ts`: vapor, dust and spark particles.

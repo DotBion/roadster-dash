@@ -57,7 +57,10 @@ export function redisStore(): Store | null {
 
   return {
     async submit(name, score) {
-      await pipeline([['ZADD', KEY, 'GT', score, name]]);
+      await pipeline([
+        ['ZADD', KEY, 'GT', score, name],
+        ['INCR', 'roadster:runs'],
+      ]);
     },
     async top(limit) {
       const [flat] = (await pipeline([['ZREVRANGE', KEY, 0, limit - 1, 'WITHSCORES']])) as string[][];

@@ -8,6 +8,7 @@ import { Input } from './input';
 import { GameAudio } from './audio';
 import { Particles } from './particles';
 import type { RampPath } from './track';
+import { startAnalytics, trackGameStart } from './analytics';
 import { Leaderboard, sanitizeName, saveName, savedName, type BoardState } from './leaderboard';
 
 type ObjectiveId = 'wall' | 'inverted' | 'loopExit' | 'kickflip' | 'zero60';
@@ -660,6 +661,7 @@ $('start-form').addEventListener('submit', (e) => {
     return;
   }
   field.blur();
+  trackGameStart();
   state.started = true;
   $('start').classList.add('hidden');
   hud.root.classList.remove('hidden');
@@ -687,6 +689,7 @@ window.addEventListener('pagehide', () => {
 });
 renderBoards();
 void refreshBoard();
+startAnalytics();
 
 renderObjectives();
 respawn(0);
