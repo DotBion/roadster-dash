@@ -675,12 +675,19 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-window.addEventListener('resize', () => {
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  camera.aspect = window.innerWidth / window.innerHeight;
+function fitView() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  // Tall touch screens put the dashboard and thumb pad over the lower third; lift the scene above them.
+  if (touchUI && h > w) camera.setViewOffset(w, h, 0, Math.round(h * 0.16), w, h);
+  else camera.clearViewOffset();
   camera.updateProjectionMatrix();
-  particles.setScale(window.innerHeight);
-});
+  particles.setScale(h);
+}
+fitView();
+window.addEventListener('resize', fitView);
 
 $('start-form').addEventListener('submit', (e) => {
   e.preventDefault();
