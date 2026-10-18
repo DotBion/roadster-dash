@@ -50,6 +50,7 @@ const input = new Input($('touch'));
 const saved = JSON.parse(localStorage.getItem('roadster-ramp') ?? '{}') as { best?: number; done?: ObjectiveId[] };
 const state = {
   started: false,
+  paused: false,
   score: 0,
   best: saved.best ?? 0,
   done: new Set<ObjectiveId>(saved.done ?? []),
@@ -79,7 +80,10 @@ const hud = {
   popups: $('popups'),
   mode: $('mode'),
   speed: $('speed'),
-  gforce: $('gforce'),
+  tG: $('t-g'),
+  tAlt: $('t-alt'),
+  tPitch: $('t-pitch'),
+  tRoll: $('t-roll'),
   airKg: $('air-kg'),
   airBar: $('air-bar'),
   fans: $('chip-fans'),
@@ -400,8 +404,10 @@ function gameStep(dt: number) {
 }
 
 let hudTimer = 0;
+let gSmooth = 1;
 function updateHud(dt: number) {
   hudTimer -= dt;
+  gSmooth += (vehicle.gLoad - gSmooth) * (1 - Math.exp(-dt * 8));
   const a = state.air;
   if (vehicle.mode === 'air' && a.active && a.time > 0.3) {
     const deg = (r: number) => Math.round(Math.abs(THREE.MathUtils.radToDeg(r)));
@@ -428,7 +434,16 @@ function updateHud(dt: number) {
     mode = deg > 150 ? 'INVERTED' : deg > 80 ? 'VERTICAL' : `RAMP ${deg}°`;
   }
   hud.mode.textContent = mode;
-  hud.gforce.textContent = `${vehicle.gLoad.toFixed(1)} G`;
+  const fwd = vehicle.forward;
+  const up = vehicle.up;
+  const left = new THREE.Vector3(1, 0, 0).applyQuaternion(vehicle.quat);
+  const pitch = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1)));
+  const roll = THREE.MathUtils.radToDeg(Math.atan2(left.y, up.y));
+  hud.tG.textContent = `${gSmooth.toFixed(1)} G`;
+  hud.tG.classList.toggle('hot', gSmooth > 2.5);
+  hud.tAlt.textContent = `${Math.max(0, vehicle.pos.y).toFixed(vehicle.pos.y < 10 ? 1 : 0)} m`;
+  hud.tPitch.textContent = `${pitch >= 0 ? '+' : ''}${Math.round(pitch)}°`;
+  hud.tRoll.textContent = `${roll >= 0 ? '+' : ''}${Math.round(roll)}°`;
   hud.airKg.textContent = `${Math.round(vehicle.air)} kg`;
   const pct = (vehicle.air / AIR_MAX) * 100;
   hud.airBar.style.width = `${pct}%`;
@@ -440,6 +455,32 @@ function updateHud(dt: number) {
   hud.camLabel.textContent = `Camera: ${CAM_LABEL[state.cam]} (C)`;
 }
 
+const CONTROLS: [string[], string, string?][] = [
+  [['W', 'S'], 'Throttle / brake', 'air: pitch'],
+  [['A', 'D'], 'Steer', 'air: barrel roll'],
+  [['Q', 'E'], 'Yaw thrusters', 'air'],
+  [['Shift'], 'Rear thrusters', '0–60 in <1 s'],
+  [['Space'], 'Lift jets', 'launch, hover, soft landings'],
+  [['F'], 'Fan suction on/off'],
+  [['C'], 'Cycle camera'],
+  [['R'], 'Reset car'],
+  [['1'], 'Spawn: The Ramp'],
+  [['2'], 'Spawn: The Kickflip'],
+  [['M'], 'Mute'],
+  [['H'], 'Show / hide controls'],
+];
+document.querySelectorAll<HTMLElement>('[data-controls]').forEach((el) => {
+  el.innerHTML = CONTROLS.map(
+    ([keys, label, note]) => `<div>${keys.map((k) => `<kbd>${k}</kbd>`).join('')} ${label}${note ? ` <em>(${note})</em>` : ''}</div>`,
+  ).join('');
+});
+
+function setHelp(open: boolean) {
+  state.paused = open;
+  $('help').classList.toggle('hidden', !open);
+  input.clearPressed();
+}
+
 function handleKeys() {
   if (input.consume('KeyR')) respawn();
   if (input.consume('Digit1')) {
@@ -448,7 +489,7 @@ function handleKeys() {
   }
   if (input.consume('Digit2')) {
     respawn(1);
-    popup('The Kickflip', 'Hit the kicker fast, roll with A/D mid-air', 'info');
+    popup('The Kickflip', 'Rolling start, hold Space at the launch line, roll with A/D', 'info');
   }
   if (input.consume('KeyF')) {
     vehicle.fans = !vehicle.fans;
@@ -471,7 +512,9 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
 
-  if (state.started) {
+  if (state.started && (input.consume('KeyH') || (state.paused && input.consume('Escape')))) setHelp(!state.paused);
+
+  if (state.started && !state.paused) {
     handleKeys();
     acc += dt;
     while (acc >= FIXED) {
@@ -483,10 +526,13 @@ function frame(now: number) {
     audio.update(vehicle.speedAbs, c.throttle, (vehicle.mainOn ? 1 : 0) * 0.7 + (vehicle.liftOn ? 0.5 : 0) + (vehicle.attitude.lengthSq() > 0 ? 0.15 : 0), vehicle.fans, vehicle.mode === 'ground' || vehicle.mode === 'ramp');
   } else {
     input.clearPressed();
+    audio.update(0, 0, 0, false, false);
   }
 
-  model.update(vehicle, dt);
-  particles.update(dt);
+  if (!state.paused) {
+    model.update(vehicle, dt);
+    particles.update(dt);
+  }
 
   if (state.started) {
     updateCamera(dt);
@@ -523,6 +569,8 @@ $('start-btn').addEventListener('click', () => {
   popup('The Ramp', 'Floor it. Fans keep you on the wall.', 'info');
 });
 $('retry-btn').addEventListener('click', () => respawn());
+$('help-btn').addEventListener('click', () => setHelp(true));
+$('help-close').addEventListener('click', () => setHelp(false));
 
 renderObjectives();
 respawn(0);

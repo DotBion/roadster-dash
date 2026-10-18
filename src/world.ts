@@ -11,7 +11,6 @@ export interface Spawn {
 export interface World {
   ramps: RampPath[];
   bigRamp: RampPath;
-  kicker: RampPath;
   colliders: Collider[];
   spawns: Spawn[];
   lineupZone: THREE.Box3;
@@ -290,7 +289,7 @@ export function buildWorld(scene: THREE.Scene): World {
     scene.add(m);
   };
   strip(0, -260, 0, 12);
-  strip(120, -280, -60, 10);
+  strip(120, -280, -30, 10);
 
   const decal = (text: string, x: number, z: number, size = 10) => {
     const tex = canvasTex(1024, 256, (g) => {
@@ -453,26 +452,30 @@ export function buildWorld(scene: THREE.Scene): World {
     groundOnly: true,
   });
 
-  // ---- Kicker for the lineup jump ----
-  const kicker = new RampPath(
-    'the kicker',
-    [
-      { type: 'line', length: 8 },
-      { type: 'arc', radius: 28, angle: THREE.MathUtils.degToRad(22) },
-      { type: 'line', length: 4 },
-    ],
-    new THREE.Vector3(120, 0, -60),
-    0,
-    7,
-  );
-  scene.add(kicker.buildMesh(deckMat, steel, curbMat, 0.4));
-  scene.add(solidFill(kicker, 8, kicker.length, darkSteel));
-  const kickEnd = kicker.evaluate(kicker.length);
-  colliders.push({
-    box: new THREE.Box3(new THREE.Vector3(120 - 4, 0, -60 + kicker.flatLength + 3), new THREE.Vector3(120 + 4, kickEnd.y, -60 + kickEnd.z)),
-    label: 'kicker',
-    groundOnly: true,
+  // ---- Launch line for the rolling-start, thruster-only lineup jump ----
+  const launchTex = canvasTex(512, 256, (g) => {
+    g.clearRect(0, 0, 512, 256);
+    g.fillStyle = 'rgba(232,33,39,0.95)';
+    g.fillRect(0, 0, 512, 34);
+    g.fillRect(0, 222, 512, 34);
+    for (let x = 0; x < 512; x += 64) {
+      g.fillStyle = (x / 64) % 2 === 0 ? 'rgba(255,255,255,0.92)' : 'rgba(20,20,22,0.92)';
+      g.fillRect(x, 40, 64, 30);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.font = '800 92px system-ui, -apple-system, Segoe UI, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('LIFT  ▲  SPACE', 256, 150);
   });
+  const launchLine = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 5),
+    new THREE.MeshStandardMaterial({ map: launchTex, transparent: true, roughness: 0.85, depthWrite: false }),
+  );
+  launchLine.rotation.x = -Math.PI / 2;
+  launchLine.rotation.z = Math.PI;
+  launchLine.position.set(120, 0.03, -58);
+  scene.add(launchLine);
 
   // ---- Tesla lineup, parked side by side across the landing path ----
   const lineup = [
@@ -482,7 +485,7 @@ export function buildWorld(scene: THREE.Scene): World {
     { name: 'SEMI', length: 7.2, width: 2.5, height: 4.0, color: 0xf3f3f3, kind: 'semi' as const },
     { name: 'CYBERCAB', length: 4.2, width: 1.9, height: 1.4, color: 0xc8a96a, kind: 'cab' as const },
   ];
-  let z = -60 + kickEnd.z + 9;
+  let z = -28;
   const zoneMin = z;
   for (const spec of lineup) {
     const car = buildCar(spec);
@@ -607,5 +610,5 @@ export function buildWorld(scene: THREE.Scene): World {
     new THREE.Vector3(146, 8, 60),
   ];
 
-  return { ramps: [bigRamp, kicker], bigRamp, kicker, colliders, spawns, lineupZone, sun, broadcastCams };
+  return { ramps: [bigRamp], bigRamp, colliders, spawns, lineupZone, sun, broadcastCams };
 }

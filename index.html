@@ -28,7 +28,12 @@
       <section class="panel gauge">
         <div class="mode" id="mode">GROUND</div>
         <div class="speed"><span id="speed">0</span><small>mph</small></div>
-        <div class="gforce" id="gforce">1.0 G</div>
+        <div class="telemetry">
+          <div><span>G-force</span><strong id="t-g">1.0 G</strong></div>
+          <div><span>Altitude</span><strong id="t-alt">0 m</strong></div>
+          <div><span>Pitch</span><strong id="t-pitch">0°</strong></div>
+          <div><span>Roll</span><strong id="t-roll">0°</strong></div>
+        </div>
       </section>
 
       <section class="panel systems">
@@ -42,6 +47,7 @@
           <span class="chip" id="chip-lift">LIFT</span>
         </div>
         <div class="hint" id="cam-label">Camera: Chase</div>
+        <button class="help-btn" id="help-btn" type="button">Controls <kbd>H</kbd></button>
       </section>
 
       <div id="touch" aria-hidden="true">
@@ -65,20 +71,21 @@
         <p class="lede">
           Recreate the reveal-night stunts. Climb the multi-story ramp on 2 G of fan suction,
           hang upside down at the top, drive off the lip, and use the cold-gas thrusters
-          to roll it back onto its wheels. Then jump the entire Tesla lineup with a kickflip.
+          to roll it back onto its wheels. Then, from a rolling start, fire the lift jets to kickflip over the entire Tesla lineup. No ramp needed.
         </p>
-        <div class="controls">
-          <div><kbd>W</kbd><kbd>S</kbd> Throttle / brake <em>(air: pitch)</em></div>
-          <div><kbd>A</kbd><kbd>D</kbd> Steer <em>(air: barrel roll)</em></div>
-          <div><kbd>Q</kbd><kbd>E</kbd> Yaw thrusters (air)</div>
-          <div><kbd>Shift</kbd> Rear thrusters (0–60 in &lt;1 s)</div>
-          <div><kbd>Space</kbd> Lift jets: hop, hover, soften landings</div>
-          <div><kbd>F</kbd> Fan suction on/off</div>
-          <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset · <kbd>M</kbd> Mute</div>
-          <div><kbd>1</kbd> The Ramp · <kbd>2</kbd> The Kickflip</div>
-        </div>
+        <div class="controls" data-controls></div>
         <button id="start-btn" class="primary">Start engine</button>
         <p class="fine">Tip: keep the fans on to stick to the wall. If you come off upside down, roll with A/D, then hold Space to cushion the drop.</p>
+      </div>
+    </div>
+
+    <div id="help" class="overlay hidden">
+      <div class="card">
+        <p class="eyebrow">Paused</p>
+        <h1 class="small">CONTROLS</h1>
+        <div class="controls" data-controls></div>
+        <button id="help-close" class="primary">Resume <kbd>H</kbd></button>
+        <p class="fine">The Ramp: keep the fans on and you can stop anywhere on the wall. With the fans off you need speed; stall below vertical and you slide back down, stall past vertical and you fall. The Kickflip: no ramp, just a rolling start. Hold Space at the launch line, then roll with A/D.</p>
       </div>
     </div>
 

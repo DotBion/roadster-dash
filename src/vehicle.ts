@@ -38,7 +38,7 @@ const SUCTION = 2 * G;
 const MU = 1.35;
 const ENGINE = 12.5;
 const MAIN_THRUST = 22;
-const LIFT_THRUST = 16;
+const LIFT_THRUST = 22;
 const ROT_ACC = 7.5;
 const BRAKE = 16;
 const REVERSE = 6;
@@ -214,8 +214,11 @@ export class Vehicle {
     const grip = MU * N;
     const prevX = this.pos.x;
     const prevZ = this.pos.z;
-    this.speed += this.driveAccel(c, grip) * dt;
+    const drive = this.driveAccel(c, grip);
+    this.speed += drive * dt;
     this.yaw += this.yawRate(grip) * dt;
+    const lat = this.yawRate(grip) * this.speed;
+    this.gLoad = Math.hypot(1, drive / G, lat / G);
     const fwd = tmpV.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     this.pos.addScaledVector(fwd, this.speed * dt);
     this.pos.y = 0;
@@ -223,7 +226,6 @@ export class Vehicle {
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -WORLD_LIMIT, WORLD_LIMIT);
     this.quat.setFromAxisAngle(Y_AXIS, this.yaw);
     this.vel.copy(fwd).multiplyScalar(this.speed);
-    this.gLoad = 1;
 
     const hit = this.hitCollider(true);
     if (hit) {
@@ -263,15 +265,31 @@ export class Vehicle {
     const suction = this.fans ? SUCTION : 0;
     const lift = this.liftOn ? LIFT_THRUST : 0;
     const N = this.speed * this.speed * kEff + G * nUp + suction - lift;
-    this.gLoad = Math.max(0, this.speed * this.speed * kEff + G * nUp) / G;
 
-    if (N < 0.3 && this.s > ramp.flatLength) {
+    // Past vertical (or when the lift jets push off the deck) losing contact means falling off.
+    // Below that, a car without enough normal force just loses grip and slides back down.
+    const overhang = p.theta > THREE.MathUtils.degToRad(100);
+    if (N < 0.3 && this.s > ramp.flatLength && (overhang || this.liftOn)) {
       this.updateRampPose();
       this.detach(false);
       return;
     }
     const grip = MU * Math.max(N, 0);
-    this.speed += (this.driveAccel(c, grip) - G * fwdUp) * dt;
+    const gravA = -G * fwdUp;
+    const idle = c.throttle === 0 && c.brake === 0 && !this.mainOn;
+    let drive: number;
+    let feltT: number;
+    if (idle && Math.abs(this.speed) < 1.5 && grip >= Math.abs(gravA) + 0.2) {
+      // Hill hold: with enough suction the brakes keep the car parked on the wall.
+      this.speed = 0;
+      drive = 0;
+      feltT = -gravA;
+    } else {
+      drive = this.driveAccel(c, grip);
+      feltT = drive;
+      this.speed += (drive + gravA) * dt;
+    }
+    this.gLoad = Math.hypot(this.speed * this.speed * kEff + G * nUp, feltT) / G;
     this.psi = wrapAngle(this.psi + this.yawRate(grip) * dt);
     this.s += this.speed * cp * dt;
     this.u += this.speed * sp * dt;
@@ -351,7 +369,7 @@ export class Vehicle {
         this.omega[ax] *= Math.exp(-0.15 * dt);
         this.attitude[ax] = Math.sign(input[i]);
       } else {
-        this.omega[ax] *= Math.exp(-(hasAir ? 2.6 : 0.3) * dt);
+        this.omega[ax] *= Math.exp(-(hasAir ? 4.5 : 0.3) * dt);
       }
     }
     if (anyInput && hasAir) use += AIR_ATT_USE;
@@ -360,8 +378,8 @@ export class Vehicle {
     if (hasAir) {
       const bodyWorldUp = tmpV3.set(0, 1, 0).applyQuaternion(tmpQ2.copy(this.quat).invert());
       const err = new THREE.Vector3(0, 1, 0).cross(bodyWorldUp);
-      if (Math.abs(c.pitch) < 0.05) this.omega.x += err.x * 3.2 * dt;
-      if (Math.abs(c.roll) < 0.05) this.omega.z += err.z * 3.2 * dt;
+      if (Math.abs(c.pitch) < 0.05) this.omega.x += err.x * 6 * dt;
+      if (Math.abs(c.roll) < 0.05) this.omega.z += err.z * 6 * dt;
     }
 
     const ang = this.omega.length();

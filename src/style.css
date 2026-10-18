@@ -173,12 +173,6 @@ li.done .tick {
   letter-spacing: 0.1em;
 }
 
-.gforce {
-  font-size: 12px;
-  color: var(--dim);
-  font-variant-numeric: tabular-nums;
-}
-
 .systems {
   right: 16px;
   bottom: 16px;
@@ -197,6 +191,56 @@ li.done .tick {
 .sys-row strong {
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.telemetry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(76px, 1fr));
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.telemetry div {
+  display: flex;
+  flex-direction: column;
+}
+
+.telemetry span {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.telemetry strong {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry strong.hot {
+  color: #ffb648;
+}
+
+.help-btn {
+  pointer-events: auto;
+  margin-top: 10px;
+  width: 100%;
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+.help-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .bar {
