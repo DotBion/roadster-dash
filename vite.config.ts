@@ -39,7 +39,10 @@ function leaderboardApi(): Plugin {
     name: 'leaderboard-api',
     configureServer(server) {
       const store = redisStore() ?? fileStore(path.resolve('.data/leaderboard.json'));
-      server.middlewares.use('/api/leaderboard', async (req, res) => {
+      server.middlewares.use('/api/leaderboard', async (req, res, next) => {
+        // The prefix also matches /api/leaderboard.ts, which Vite must keep serving as a module.
+        const rest = req.url ?? '/';
+        if (rest !== '/' && !rest.startsWith('/?')) return next();
         const chunks: Buffer[] = [];
         for await (const chunk of req) chunks.push(chunk as Buffer);
         const request = new Request(`http://localhost${req.originalUrl ?? req.url ?? ''}`, {
