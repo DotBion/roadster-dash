@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0b0d12" />
+    <title>Roadster: The Ramp</title>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="hud" class="hidden">
+      <section class="panel objectives">
+        <h2>Demo Night Run Sheet</h2>
+        <ol id="objectives"></ol>
+      </section>
+
+      <section class="panel scoreboard">
+        <div class="score-row"><span>Score</span><strong id="score">0</strong></div>
+        <div class="score-row dim"><span>Best</span><strong id="best">0</strong></div>
+        <div class="score-row dim"><span>0–60</span><strong id="zero60">—</strong></div>
+      </section>
+
+      <div id="live-trick"></div>
+      <div id="popups"></div>
+
+      <section class="panel gauge">
+        <div class="mode" id="mode">GROUND</div>
+        <div class="speed"><span id="speed">0</span><small>mph</small></div>
+        <div class="gforce" id="gforce">1.0 G</div>
+      </section>
+
+      <section class="panel systems">
+        <div class="sys-row">
+          <span>Air tank</span><strong id="air-kg">250 kg</strong>
+        </div>
+        <div class="bar"><div id="air-bar"></div></div>
+        <div class="chips">
+          <span class="chip" id="chip-fans">FANS</span>
+          <span class="chip" id="chip-main">THRUST</span>
+          <span class="chip" id="chip-lift">LIFT</span>
+        </div>
+        <div class="hint" id="cam-label">Camera: Chase</div>
+      </section>
+
+      <div id="touch" aria-hidden="true">
+        <div class="touch-left">
+          <button data-key="steerLeft">◀</button>
+          <button data-key="steerRight">▶</button>
+        </div>
+        <div class="touch-right">
+          <button data-key="lift" class="small">LIFT</button>
+          <button data-key="boost" class="small">THRUST</button>
+          <button data-key="brake">▼</button>
+          <button data-key="throttle">▲</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="start" class="overlay">
+      <div class="card">
+        <p class="eyebrow">Tesla × SpaceX · Waco, Texas</p>
+        <h1>ROADSTER<span>: THE RAMP</span></h1>
+        <p class="lede">
+          Recreate the reveal-night stunts. Climb the multi-story ramp on 2 G of fan suction,
+          hang upside down at the top, drive off the lip, and use the cold-gas thrusters
+          to roll it back onto its wheels. Then jump the entire Tesla lineup with a kickflip.
+        </p>
+        <div class="controls">
+          <div><kbd>W</kbd><kbd>S</kbd> Throttle / brake <em>(air: pitch)</em></div>
+          <div><kbd>A</kbd><kbd>D</kbd> Steer <em>(air: barrel roll)</em></div>
+          <div><kbd>Q</kbd><kbd>E</kbd> Yaw thrusters (air)</div>
+          <div><kbd>Shift</kbd> Rear thrusters (0–60 in &lt;1 s)</div>
+          <div><kbd>Space</kbd> Lift jets: hop, hover, soften landings</div>
+          <div><kbd>F</kbd> Fan suction on/off</div>
+          <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset · <kbd>M</kbd> Mute</div>
+          <div><kbd>1</kbd> The Ramp · <kbd>2</kbd> The Kickflip</div>
+        </div>
+        <button id="start-btn" class="primary">Start engine</button>
+        <p class="fine">Tip: keep the fans on to stick to the wall. If you come off upside down, roll with A/D, then hold Space to cushion the drop.</p>
+      </div>
+    </div>
+
+    <div id="crash" class="overlay hidden">
+      <div class="card compact">
+        <p class="eyebrow danger">Not safety optimized</p>
+        <h1 class="small">WRECKED</h1>
+        <p class="lede" id="crash-reason">You hit the ground too hard.</p>
+        <button id="retry-btn" class="primary">Reset car <kbd>R</kbd></button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

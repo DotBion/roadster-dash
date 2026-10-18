@@ -1,0 +1,528 @@
+import * as THREE from 'three';
+import './style.css';
+import { buildWorld } from './world';
+import { Vehicle, AIR_MAX, type VehicleListener } from './vehicle';
+import { RoadsterModel } from './carModel';
+import { Input } from './input';
+import { GameAudio } from './audio';
+import { Particles } from './particles';
+import type { RampPath } from './track';
+
+type ObjectiveId = 'wall' | 'inverted' | 'loopExit' | 'kickflip' | 'zero60';
+const OBJECTIVES: { id: ObjectiveId; text: string }[] = [
+  { id: 'wall', text: 'Climb the vertical wall of The Ramp' },
+  { id: 'inverted', text: 'Stop upside down at the top for 2 seconds' },
+  { id: 'loopExit', text: 'Drive off the lip and land on all four wheels' },
+  { id: 'kickflip', text: 'Kickflip over the entire Tesla lineup' },
+  { id: 'zero60', text: '0–60 mph in under 1 second (hold Shift)' },
+];
+type CamMode = 'chase' | 'broadcast' | 'hood';
+const CAM_LABEL: Record<CamMode, string> = { chase: 'Chase', broadcast: 'Broadcast', hood: 'Cockpit' };
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const canvas = $<HTMLCanvasElement>('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 4000);
+const world = buildWorld(scene);
+const model = new RoadsterModel();
+scene.add(model.root);
+const particles = new Particles();
+scene.add(particles.points);
+particles.setScale(window.innerHeight);
+
+const audio = new GameAudio();
+const input = new Input($('touch'));
+
+const saved = JSON.parse(localStorage.getItem('roadster-ramp') ?? '{}') as { best?: number; done?: ObjectiveId[] };
+const state = {
+  started: false,
+  score: 0,
+  best: saved.best ?? 0,
+  done: new Set<ObjectiveId>(saved.done ?? []),
+  spawn: 0,
+  cam: 'chase' as CamMode,
+  shake: 0,
+  crashedAt: 0,
+  invertedHold: 0,
+  invertedAwarded: false,
+  rampSession: { wall: false, inverted: false },
+  air: { active: false, time: 0, roll: 0, pitch: 0, yaw: 0, from: null as RampPath | null, fromLip: false, overLineup: false, peak: 0 },
+  zero60: { armed: false, running: false, t: 0, best: null as number | null },
+};
+
+function persist() {
+  localStorage.setItem('roadster-ramp', JSON.stringify({ best: state.best, done: [...state.done] }));
+}
+
+// ---------- HUD ----------
+const hud = {
+  root: $('hud'),
+  objectives: $('objectives'),
+  score: $('score'),
+  best: $('best'),
+  zero60: $('zero60'),
+  live: $('live-trick'),
+  popups: $('popups'),
+  mode: $('mode'),
+  speed: $('speed'),
+  gforce: $('gforce'),
+  airKg: $('air-kg'),
+  airBar: $('air-bar'),
+  fans: $('chip-fans'),
+  main: $('chip-main'),
+  lift: $('chip-lift'),
+  camLabel: $('cam-label'),
+};
+
+function renderObjectives() {
+  hud.objectives.innerHTML = OBJECTIVES.map(
+    (o) => `<li class="${state.done.has(o.id) ? 'done' : ''}"><span class="tick">${state.done.has(o.id) ? '✓' : ''}</span>${o.text}</li>`,
+  ).join('');
+}
+
+function popup(text: string, sub = '', tone: 'good' | 'big' | 'info' | 'bad' = 'good') {
+  const el = document.createElement('div');
+  el.className = `popup ${tone}`;
+  el.innerHTML = `<strong>${text}</strong>${sub ? `<span>${sub}</span>` : ''}`;
+  hud.popups.prepend(el);
+  while (hud.popups.children.length > 4) hud.popups.lastElementChild?.remove();
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function addScore(points: number) {
+  state.score += Math.round(points);
+  if (state.score > state.best) {
+    state.best = state.score;
+    persist();
+  }
+}
+
+function complete(id: ObjectiveId) {
+  if (state.done.has(id)) return;
+  state.done.add(id);
+  persist();
+  renderObjectives();
+  audio.chime();
+  const o = OBJECTIVES.find((x) => x.id === id)!;
+  popup('Run sheet ✓', o.text, 'big');
+  if (state.done.size === OBJECTIVES.length) setTimeout(() => popup('Full demo complete', 'Fun meter: 11 out of 10', 'big'), 1200);
+}
+
+// ---------- Vehicle events ----------
+const listener: VehicleListener = {
+  onLaunch(ramp, fromLip) {
+    state.air = { active: true, time: 0, roll: 0, pitch: 0, yaw: 0, from: ramp, fromLip, overLineup: false, peak: vehicle.pos.y };
+  },
+  onAttach() {
+    state.rampSession = { wall: false, inverted: false };
+    state.invertedHold = 0;
+  },
+  onLand(impact, ramp) {
+    const a = state.air;
+    state.air.active = false;
+    if (impact > 8) state.shake = Math.min(1, impact / 30);
+    particles.burst(vehicle.pos, Math.min(60, 10 + impact * 3), 3 + impact * 0.3, 0x9c8b78, 1.2, 1.2, 0);
+    if (a.time < 0.45) return;
+
+    const tricks: string[] = [];
+    let pts = a.time * 120;
+    const halfRolls = Math.floor((Math.abs(a.roll) + 0.6) / Math.PI);
+    const fullRolls = Math.floor(halfRolls / 2);
+    const flips = Math.floor((Math.abs(a.pitch) + 0.9) / (Math.PI * 2));
+    const spins = Math.floor((Math.abs(a.yaw) + 0.7) / (Math.PI * 2));
+    if (fullRolls > 0) {
+      tricks.push(fullRolls === 1 ? 'Barrel Roll' : `${fullRolls}× Barrel Roll`);
+      pts += fullRolls * 700;
+    }
+    if (halfRolls % 2 === 1) {
+      tricks.push('Half Roll');
+      pts += 350;
+    }
+    if (flips > 0) {
+      tricks.push(`${flips > 1 ? `${flips}× ` : ''}${a.pitch > 0 ? 'Front Flip' : 'Backflip'}`);
+      pts += flips * 900;
+    }
+    if (spins > 0) {
+      tricks.push(`${spins * 360}° Spin`);
+      pts += spins * 500;
+    }
+    if (impact < 6) {
+      tricks.push('Feather Landing');
+      pts += 250;
+    }
+
+    const clearedLineup = a.overLineup && vehicle.pos.z > world.lineupZone.max.z && !ramp;
+    if (clearedLineup) {
+      if (fullRolls > 0) {
+        tricks.unshift('KICKFLIP');
+        pts += 3000;
+        complete('kickflip');
+      } else {
+        tricks.unshift('Lineup Cleared');
+        pts += 1500;
+      }
+    }
+    if (a.from === world.bigRamp && a.fromLip && !ramp) {
+      tricks.unshift('Off The Lip');
+      pts += 1500;
+      complete('loopExit');
+    }
+
+    addScore(pts);
+    popup(tricks.length ? tricks.join(' + ') : 'Clean Landing', `+${Math.round(pts)} · ${a.time.toFixed(1)}s air · ${Math.round(a.peak)} m peak`, clearedLineup || a.fromLip ? 'big' : 'good');
+  },
+  onCrash(reason) {
+    state.air.active = false;
+    state.crashedAt = performance.now();
+    state.shake = 1;
+    audio.bang();
+    particles.burst(vehicle.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 120, 14, 0xffa040, 0.5, 0.9);
+    particles.burst(vehicle.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 60, 5, 0x55575c, 2.4, 2.4, 0.6);
+    $('crash-reason').textContent = reason;
+    $('crash').classList.remove('hidden');
+  },
+};
+
+const vehicle = new Vehicle(world.ramps, world.colliders, listener);
+
+function respawn(index = state.spawn) {
+  state.spawn = index;
+  const sp = world.spawns[index];
+  vehicle.reset(sp.pos, sp.yaw);
+  state.air.active = false;
+  state.zero60.armed = false;
+  state.zero60.running = false;
+  $('crash').classList.add('hidden');
+  snapCamera();
+}
+
+// ---------- Camera ----------
+const camPos = new THREE.Vector3();
+const camUp = new THREE.Vector3(0, 1, 0);
+const look = new THREE.Vector3();
+
+function chaseTarget(outPos: THREE.Vector3, outUp: THREE.Vector3, outLook: THREE.Vector3) {
+  const fwd = vehicle.forward;
+  const up = vehicle.up;
+  const sp = vehicle.speedAbs;
+  const dist = 8.5 + Math.min(sp, 80) * 0.035;
+  if (vehicle.mode === 'ramp') {
+    outUp.copy(up);
+    outPos.copy(vehicle.pos).addScaledVector(fwd, -dist).addScaledVector(up, 3.2);
+    outLook.copy(vehicle.pos).addScaledVector(up, 1.1).addScaledVector(fwd, 3);
+    return;
+  }
+  outUp.set(0, 1, 0);
+  const dir = new THREE.Vector3();
+  if (vehicle.mode === 'air' || vehicle.mode === 'wrecked') {
+    dir.set(vehicle.vel.x, 0, vehicle.vel.z);
+    if (dir.lengthSq() < 4) dir.set(fwd.x, 0, fwd.z);
+  } else {
+    dir.set(fwd.x, 0, fwd.z);
+    if (vehicle.speed < -1) dir.negate();
+  }
+  if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+  dir.normalize();
+  const height = vehicle.mode === 'air' ? 4.2 : 3.0;
+  outPos.copy(vehicle.pos).addScaledVector(dir, -dist).add(new THREE.Vector3(0, height, 0));
+  outLook.copy(vehicle.pos).add(new THREE.Vector3(0, 1.1, 0)).addScaledVector(dir, 3);
+}
+
+function snapCamera() {
+  chaseTarget(camPos, camUp, look);
+  camera.position.copy(camPos);
+  camera.up.copy(camUp);
+  camera.lookAt(look);
+}
+
+function updateCamera(dt: number) {
+  const tgtPos = new THREE.Vector3();
+  const tgtUp = new THREE.Vector3();
+  const tgtLook = new THREE.Vector3();
+  let fov = 62;
+
+  if (state.cam === 'broadcast') {
+    let best = world.broadcastCams[0];
+    let bestD = Infinity;
+    for (const c of world.broadcastCams) {
+      const d = c.distanceTo(vehicle.pos);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    camera.position.copy(best);
+    camera.up.set(0, 1, 0);
+    look.lerp(vehicle.pos.clone().add(new THREE.Vector3(0, 1, 0)), 1 - Math.exp(-dt * 10));
+    camera.lookAt(look);
+    fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(9 / Math.max(bestD, 1))), 10, 60);
+  } else if (state.cam === 'hood') {
+    const fwd = vehicle.forward;
+    const up = vehicle.up;
+    camera.position.copy(vehicle.pos).addScaledVector(up, 1.08).addScaledVector(fwd, -0.2);
+    camera.up.copy(up);
+    camera.lookAt(camera.position.clone().addScaledVector(fwd, 10));
+    fov = 75 + Math.min(vehicle.speedAbs, 100) * 0.1;
+  } else {
+    chaseTarget(tgtPos, tgtUp, tgtLook);
+    const k = 1 - Math.exp(-dt * (vehicle.mode === 'ramp' ? 7 : 5));
+    camPos.lerp(tgtPos, k);
+    camUp.lerp(tgtUp, 1 - Math.exp(-dt * 3.5)).normalize();
+    look.lerp(tgtLook, 1 - Math.exp(-dt * 12));
+    if (vehicle.mode !== 'ramp') camPos.y = Math.max(camPos.y, 0.8);
+    camera.position.copy(camPos);
+    camera.up.copy(camUp);
+    camera.lookAt(look);
+    fov = 62 + Math.min(vehicle.speedAbs, 100) * 0.13;
+  }
+
+  if (state.shake > 0.001) {
+    camera.position.add(new THREE.Vector3((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake));
+    state.shake *= Math.exp(-dt * 4);
+  }
+  camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 4));
+  camera.updateProjectionMatrix();
+}
+
+// ---------- Per-step game logic ----------
+const nozzleLocal = [-0.72, -0.24, 0.24, 0.72].map((x) => new THREE.Vector3(x, 0.38, -2.5));
+const liftLocal = [
+  [-0.75, 1.3],
+  [0.75, 1.3],
+  [-0.75, -1.3],
+  [0.75, -1.3],
+].map(([x, z]) => new THREE.Vector3(x, 0.1, z));
+
+function emitThrusters() {
+  const fwd = vehicle.forward;
+  const up = vehicle.up;
+  const base = vehicle.vel.clone().multiplyScalar(0.6);
+  if (vehicle.mainOn) {
+    for (const n of nozzleLocal) {
+      const p = n.clone().applyQuaternion(vehicle.quat).add(vehicle.pos);
+      particles.emit(p, base.clone().addScaledVector(fwd, -30), { life: 0.55, size: 0.55, color: 0xeaf2ff, drag: 3, spread: 3 });
+    }
+  }
+  if (vehicle.liftOn) {
+    for (const n of liftLocal) {
+      const p = n.clone().applyQuaternion(vehicle.quat).add(vehicle.pos);
+      particles.emit(p, base.clone().addScaledVector(up, -22), { life: 0.5, size: 0.6, color: 0xf2f6ff, drag: 3, spread: 4 });
+    }
+  }
+}
+
+function gameStep(dt: number) {
+  const c = input.read();
+  vehicle.step(dt, c);
+
+  if (vehicle.mode === 'air' && state.air.active) {
+    const a = state.air;
+    a.time += dt;
+    a.roll += vehicle.omega.z * dt;
+    a.pitch += vehicle.omega.x * dt;
+    a.yaw += vehicle.omega.y * dt;
+    a.peak = Math.max(a.peak, vehicle.pos.y);
+    const z = world.lineupZone;
+    if (vehicle.pos.x > z.min.x && vehicle.pos.x < z.max.x && vehicle.pos.z > z.min.z && vehicle.pos.z < z.max.z) a.overLineup = true;
+  }
+
+  if (vehicle.mode === 'ramp' && vehicle.ramp === world.bigRamp) {
+    const th = vehicle.rampTheta;
+    if (!state.rampSession.wall && th > THREE.MathUtils.degToRad(85)) {
+      state.rampSession.wall = true;
+      addScore(250);
+      popup('Wall Ride', '+250 · 2 G of fan suction', 'good');
+      complete('wall');
+    }
+    const inverted = Math.cos(th) < -0.7;
+    if (inverted && !state.rampSession.inverted) {
+      state.rampSession.inverted = true;
+      addScore(400);
+      popup('Upside Down', '+400', 'good');
+    }
+    if (inverted && Math.abs(vehicle.speed) < 1.2) {
+      state.invertedHold += dt;
+      if (state.invertedHold > 2 && !state.invertedAwarded) {
+        state.invertedAwarded = true;
+        addScore(1200);
+        popup('Inverted Hang', '+1200 · "This car really sucks."', 'big');
+        complete('inverted');
+      }
+    } else {
+      state.invertedHold = 0;
+      state.invertedAwarded = false;
+    }
+  }
+
+  const z6 = state.zero60;
+  if (vehicle.mode === 'ground') {
+    if (Math.abs(vehicle.speed) < 0.3 && c.throttle === 0 && !c.boost) {
+      z6.armed = true;
+      z6.running = false;
+    } else if (z6.armed && vehicle.speed > 0.3) {
+      z6.armed = false;
+      z6.running = true;
+      z6.t = 0;
+    }
+    if (z6.running) {
+      z6.t += dt;
+      if (vehicle.speed >= 26.82) {
+        z6.running = false;
+        if (z6.best === null || z6.t < z6.best) z6.best = z6.t;
+        popup(`0–60 mph: ${z6.t.toFixed(2)} s`, z6.t < 1 ? 'Quicker than any production car' : 'Hold Shift from a standstill for the full launch', z6.t < 1 ? 'big' : 'info');
+        if (z6.t < 1) {
+          addScore(800);
+          complete('zero60');
+        }
+      } else if (c.brake > 0 || z6.t > 8) {
+        z6.running = false;
+      }
+    }
+  } else {
+    z6.armed = false;
+    z6.running = false;
+  }
+}
+
+let hudTimer = 0;
+function updateHud(dt: number) {
+  hudTimer -= dt;
+  const a = state.air;
+  if (vehicle.mode === 'air' && a.active && a.time > 0.3) {
+    const deg = (r: number) => Math.round(Math.abs(THREE.MathUtils.radToDeg(r)));
+    const parts = [`AIR ${a.time.toFixed(1)}s`];
+    if (deg(a.roll) > 30) parts.push(`ROLL ${deg(a.roll)}°`);
+    if (deg(a.pitch) > 30) parts.push(`FLIP ${deg(a.pitch)}°`);
+    if (deg(a.yaw) > 30) parts.push(`SPIN ${deg(a.yaw)}°`);
+    hud.live.textContent = parts.join('  ·  ');
+    hud.live.classList.add('show');
+  } else {
+    hud.live.classList.remove('show');
+  }
+  if (hudTimer > 0) return;
+  hudTimer = 1 / 15;
+
+  hud.score.textContent = state.score.toLocaleString();
+  hud.best.textContent = state.best.toLocaleString();
+  hud.zero60.textContent = state.zero60.best !== null ? `${state.zero60.best.toFixed(2)} s` : '—';
+  hud.speed.textContent = String(Math.round(vehicle.speedAbs * 2.237));
+  const modeText: Record<string, string> = { ground: 'GROUND', ramp: 'ON THE RAMP', air: 'FLIGHT', wrecked: 'WRECKED' };
+  let mode = modeText[vehicle.mode];
+  if (vehicle.mode === 'ramp') {
+    const deg = Math.round(THREE.MathUtils.radToDeg(vehicle.rampTheta));
+    mode = deg > 150 ? 'INVERTED' : deg > 80 ? 'VERTICAL' : `RAMP ${deg}°`;
+  }
+  hud.mode.textContent = mode;
+  hud.gforce.textContent = `${vehicle.gLoad.toFixed(1)} G`;
+  hud.airKg.textContent = `${Math.round(vehicle.air)} kg`;
+  const pct = (vehicle.air / AIR_MAX) * 100;
+  hud.airBar.style.width = `${pct}%`;
+  hud.airBar.classList.toggle('low', pct < 20);
+  hud.fans.classList.toggle('on', vehicle.fans);
+  hud.fans.textContent = vehicle.fans ? 'FANS 2G' : 'FANS OFF';
+  hud.main.classList.toggle('on', vehicle.mainOn);
+  hud.lift.classList.toggle('on', vehicle.liftOn);
+  hud.camLabel.textContent = `Camera: ${CAM_LABEL[state.cam]} (C)`;
+}
+
+function handleKeys() {
+  if (input.consume('KeyR')) respawn();
+  if (input.consume('Digit1')) {
+    respawn(0);
+    popup('The Ramp', 'Full throttle, keep the fans on', 'info');
+  }
+  if (input.consume('Digit2')) {
+    respawn(1);
+    popup('The Kickflip', 'Hit the kicker fast, roll with A/D mid-air', 'info');
+  }
+  if (input.consume('KeyF')) {
+    vehicle.fans = !vehicle.fans;
+    popup(vehicle.fans ? 'Fan suction ON' : 'Fan suction OFF', vehicle.fans ? '2 G of downforce' : 'You need real speed to stay on the wall now', 'info');
+  }
+  if (input.consume('KeyC')) {
+    const order: CamMode[] = ['chase', 'broadcast', 'hood'];
+    state.cam = order[(order.indexOf(state.cam) + 1) % order.length];
+    if (state.cam === 'chase') snapCamera();
+  }
+  if (input.consume('KeyM')) popup(audio.toggleMute() ? 'Sound off' : 'Sound on', '', 'info');
+}
+
+// ---------- Main loop ----------
+const FIXED = 1 / 120;
+let acc = 0;
+let last = performance.now();
+
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+
+  if (state.started) {
+    handleKeys();
+    acc += dt;
+    while (acc >= FIXED) {
+      gameStep(FIXED);
+      acc -= FIXED;
+    }
+    emitThrusters();
+    const c = input.read();
+    audio.update(vehicle.speedAbs, c.throttle, (vehicle.mainOn ? 1 : 0) * 0.7 + (vehicle.liftOn ? 0.5 : 0) + (vehicle.attitude.lengthSq() > 0 ? 0.15 : 0), vehicle.fans, vehicle.mode === 'ground' || vehicle.mode === 'ramp');
+  } else {
+    input.clearPressed();
+  }
+
+  model.update(vehicle, dt);
+  particles.update(dt);
+
+  if (state.started) {
+    updateCamera(dt);
+    updateHud(dt);
+  } else {
+    const t = now / 1000;
+    camera.position.set(Math.sin(t * 0.08) * 70 - 20, 22 + Math.sin(t * 0.2) * 4, Math.cos(t * 0.08) * 70 + 20);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, 18, 40);
+  }
+
+  const sunDir = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
+  world.sun.target.position.copy(vehicle.pos);
+  world.sun.position.copy(vehicle.pos).addScaledVector(sunDir, 140);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  particles.setScale(window.innerHeight);
+});
+
+$('start-btn').addEventListener('click', () => {
+  state.started = true;
+  $('start').classList.add('hidden');
+  hud.root.classList.remove('hidden');
+  if (window.matchMedia('(pointer: coarse)').matches) $('touch').classList.add('show');
+  audio.start();
+  respawn(0);
+  popup('The Ramp', 'Floor it. Fans keep you on the wall.', 'info');
+});
+$('retry-btn').addEventListener('click', () => respawn());
+
+renderObjectives();
+respawn(0);
+requestAnimationFrame(frame);
+
+// Exposed for automated play-testing from the console.
+(window as unknown as { __game: unknown }).__game = { vehicle, world, state, respawn };
