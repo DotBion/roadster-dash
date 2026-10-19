@@ -1,6 +1,6 @@
 # Roadster: The Ramp
 
-A browser 3D stunt-driving game that recreates the stunts from the October 2026 Tesla Roadster reveal in Waco, Texas. You drive the new Roadster up a multi-story ramp on fan-suction downforce, hang upside down at the top, drive off the inverted lip, and use the cold-gas thrusters to roll back onto your wheels. There's also the "kickflip": a rolling-start, thrusters-only leap (no ramp, like the reveal) over the Tesla lineup (Model 3, Model Y, Cybertruck, Semi, Cybercab).
+A browser 3D stunt-driving game. You drive a rocket-assisted electric roadster up a multi-story ramp on fan-suction downforce, hang upside down at the top, drive off the inverted lip, and use the cold-gas thrusters to roll back onto your wheels. There's also the "kickflip": a rolling-start, thrusters-only leap (no ramp) over a parked lineup (Modal 3, Modal Why, Cyberwedge, Semi-Serious truck, Robocab).
 
 Built with Vite, TypeScript and Three.js. The car physics are custom, with no physics engine:
 
@@ -67,7 +67,7 @@ There are two layers, and both are private to you.
 1. Climb the vertical wall of The Ramp.
 2. Stop upside down at the top for 2 seconds. Creep up slowly, then brake once you're inverted.
 3. Drive off the lip and land on all four wheels. Roll with `A`/`D`, then hold `Space` to slow the fall.
-4. Kickflip over the entire Tesla lineup. From a rolling start, hold `Space` at the launch line, do at least one full barrel roll, and land clean.
+4. Kickflip over the entire parked lineup. From a rolling start, hold `Space` at the launch line, do at least one full barrel roll, and land clean.
 5. Do 0–60 mph in under 1 second. Hold `Shift` and `W` from a standstill.
 
 Your progress and best score are saved in `localStorage`.
@@ -77,7 +77,7 @@ Your progress and best score are saved in `localStorage`.
 - `src/track.ts`: ramp profiles (lines and arcs), surface frames, and deck mesh generation.
 - `src/vehicle.ts`: driving, wall-riding, flight, landing and crash physics.
 - `src/carModel.ts`: the procedural Roadster model and thruster plumes.
-- `src/world.ts`: the environment, The Ramp, the launch line, Tesla lineup, crowd, colliders and spawn points.
+- `src/world.ts`: the environment, The Ramp, the launch line, parked lineup, crowd, colliders and spawn points.
 - `src/main.ts`: game loop, cameras, stunt detection and scoring, and the HUD.
 - `src/leaderboard.ts`: client for the leaderboard API with the on-device fallback.
 - `api/leaderboard.ts`: the leaderboard Vercel Function and its Redis store.

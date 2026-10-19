@@ -16,7 +16,7 @@ const OBJECTIVES: { id: ObjectiveId; text: string }[] = [
   { id: 'wall', text: 'Climb the vertical wall of The Ramp' },
   { id: 'inverted', text: 'Stop upside down at the top for 2 seconds' },
   { id: 'loopExit', text: 'Drive off the lip and land on all four wheels' },
-  { id: 'kickflip', text: 'Kickflip over the entire Tesla lineup' },
+  { id: 'kickflip', text: 'Kickflip over the entire parked lineup' },
   { id: 'zero60', text: '0–60 mph in under 1 second (hold Shift)' },
 ];
 type CamMode = 'chase' | 'broadcast' | 'hood';

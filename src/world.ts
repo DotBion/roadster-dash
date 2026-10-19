@@ -477,13 +477,13 @@ export function buildWorld(scene: THREE.Scene): World {
   launchLine.position.set(120, 0.03, -58);
   scene.add(launchLine);
 
-  // ---- Tesla lineup, parked side by side across the landing path ----
+  // ---- The lineup, parked side by side across the landing path ----
   const lineup = [
-    { name: 'MODEL 3', length: 4.7, width: 1.85, height: 1.44, color: 0xa3111a, kind: 'sedan' as const },
-    { name: 'MODEL Y', length: 4.75, width: 1.92, height: 1.62, color: 0xeeeeee, kind: 'suv' as const },
-    { name: 'CYBERTRUCK', length: 5.68, width: 2.2, height: 1.79, color: 0xb9bcc0, kind: 'truck' as const },
-    { name: 'SEMI', length: 7.2, width: 2.5, height: 4.0, color: 0xf3f3f3, kind: 'semi' as const },
-    { name: 'CYBERCAB', length: 4.2, width: 1.9, height: 1.4, color: 0xc8a96a, kind: 'cab' as const },
+    { name: 'MODAL 3', label: 'Modal 3', length: 4.7, width: 1.85, height: 1.44, color: 0xa3111a, kind: 'sedan' as const },
+    { name: 'MODAL WHY', label: 'Modal Why', length: 4.75, width: 1.92, height: 1.62, color: 0xeeeeee, kind: 'suv' as const },
+    { name: 'CYBERWEDGE', label: 'Cyberwedge', length: 5.68, width: 2.2, height: 1.79, color: 0xb9bcc0, kind: 'truck' as const },
+    { name: 'SEMI-SERIOUS', label: 'Semi-Serious truck', length: 7.2, width: 2.5, height: 4.0, color: 0xf3f3f3, kind: 'semi' as const },
+    { name: 'ROBOCAB', label: 'Robocab', length: 4.2, width: 1.9, height: 1.4, color: 0xc8a96a, kind: 'cab' as const },
   ];
   let z = -28;
   const zoneMin = z;
@@ -491,14 +491,14 @@ export function buildWorld(scene: THREE.Scene): World {
     const car = buildCar(spec);
     const cz = z + spec.width / 2;
     car.position.set(120, 0, cz);
-    car.rotation.y = spec.name === 'SEMI' ? Math.PI : 0;
+    car.rotation.y = spec.kind === 'semi' ? Math.PI : 0;
     scene.add(car);
     const tag = label(spec.name, 0.8);
-    tag.position.set(120 + (spec.name === 'SEMI' ? -6 : -5), spec.height + 0.8, cz);
+    tag.position.set(120 + (spec.kind === 'semi' ? -6 : -5), spec.height + 0.8, cz);
     scene.add(tag);
     colliders.push({
       box: new THREE.Box3(new THREE.Vector3(120 - spec.length / 2, 0, cz - spec.width / 2), new THREE.Vector3(120 + spec.length / 2, spec.height, cz + spec.width / 2)),
-      label: spec.name === 'SEMI' ? 'Tesla Semi' : spec.name.charAt(0) + spec.name.slice(1).toLowerCase(),
+      label: spec.label,
     });
     z += spec.width + 1.1;
   }
@@ -568,8 +568,8 @@ export function buildWorld(scene: THREE.Scene): World {
   fill.position.set(-10, 40, 30);
   scene.add(fill);
 
-  // ---- Distant scenery: Starship on the pad and low mesas ----
-  const starship = new THREE.Group();
+  // ---- Distant scenery: a rocket on the pad and low mesas ----
+  const rocket = new THREE.Group();
   const ss = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.9, roughness: 0.35 });
   const booster = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 70, 32), ss);
   booster.position.y = 35 + 20;
@@ -581,9 +581,9 @@ export function buildWorld(scene: THREE.Scene): World {
   mount.position.y = 10;
   const towerSS = new THREE.Mesh(new THREE.BoxGeometry(10, 150, 10), darkSteel);
   towerSS.position.set(16, 75, 0);
-  starship.add(booster, ship, nose, mount, towerSS);
-  starship.position.set(-320, 0, 420);
-  scene.add(starship);
+  rocket.add(booster, ship, nose, mount, towerSS);
+  rocket.position.set(-320, 0, 420);
+  scene.add(rocket);
 
   const mesaMat = new THREE.MeshStandardMaterial({ color: 0x7a5a48, roughness: 1, flatShading: true });
   for (let i = 0; i < 26; i++) {
