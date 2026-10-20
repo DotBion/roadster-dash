@@ -56,11 +56,19 @@ Names are limited to 16 letters, numbers, spaces, dots, dashes and underscores, 
 There are two layers, and both are private to you.
 
 1. **Vercel Web Analytics**: page views and visitors, with charts, in the Vercel dashboard. Turn it on in your Vercel project under **Analytics → Enable**. It's cookie-free, and the script is already included (`@vercel/analytics` in `src/analytics.ts`).
-2. **Game stats endpoint**: `api/stats.ts` counts visits, unique visitors (one random ID per browser, counted approximately with Redis HyperLogLog), games started, runs posted, and drivers on the leaderboard, both in total and per day. Counters are stored in the same Upstash Redis database as the leaderboard; daily counters expire after 120 days, and no IP addresses or names are stored. To read them:
+2. **Game stats endpoint**: `api/stats.ts` counts visits, unique visitors (one random ID per browser, counted approximately with Redis HyperLogLog), games started, share taps, visits that arrived from a shared link, runs posted, and drivers on the leaderboard, both in total and per day. Counters are stored in the same Upstash Redis database as the leaderboard; daily counters expire after 120 days, and no IP addresses or names are stored. To read them:
    - In Vercel, go to **Settings → Environment Variables** and add `STATS_KEY` set to a long random secret (for example, the output of `openssl rand -hex 24`). Then redeploy.
    - Open `https://<your-site>/api/stats?key=<STATS_KEY>&days=30`, or run `curl -H "Authorization: Bearer <STATS_KEY>" https://<your-site>/api/stats`.
 
    Without `STATS_KEY`, the endpoint keeps recording but refuses to show the numbers.
+
+## Sharing
+
+Pasting the site link into iMessage, WhatsApp, Discord or X shows `public/og.png` with the title and description from `index.html`. The address in those tags is `VITE_SITE_URL` in `.env` (currently `https://roadster-dash.vercel.app`). To shoot a new card, run `npm run dev`, then `npm run og`.
+
+**Share my best** is in the controls panel. **Share run** is on the wrecked screen. Finishing every run-sheet objective shows **Brag about it** once. Phones open the system share sheet. Other browsers get Copy, X and WhatsApp. Shared links use `?ref=share`, and the stats page counts those arrivals as `visitsFromShares`.
+
+itch.io has no field for an outside address. Create an HTML project and upload `itch/index.html` on its own (not in a zip). Embed options appear after the upload; pick "Click to launch in fullscreen" and turn on mobile friendly. The page frames the live site, so the leaderboard still works. Put the same URL in the project description too.
 
 ## Run sheet (objectives)
 
@@ -81,8 +89,11 @@ Your progress and best score are saved in `localStorage`.
 - `src/main.ts`: game loop, cameras, stunt detection and scoring, and the HUD.
 - `src/leaderboard.ts`: client for the leaderboard API with the on-device fallback.
 - `api/leaderboard.ts`: the leaderboard Vercel Function and its Redis store.
-- `api/stats.ts`: private visit, visitor and game-start counters.
+- `api/stats.ts`: private visit, visitor, game-start and share counters.
 - `src/analytics.ts`: Vercel Web Analytics and the stats pings.
+- `src/share.ts`: the text a player shares after a run.
+- `public/og.png`: the image shown when the link is pasted into a chat. Rebuild it with `npm run og` while `npm run dev` is running.
+- `itch/index.html`: a one-file page that embeds the live site, for an itch.io HTML project.
 - `vite.config.ts`: serves the `api/` functions during `npm run dev`.
 - `src/audio.ts`: synthesized motor, thruster and fan sounds.
 - `src/particles.ts`: vapor, dust and spark particles.

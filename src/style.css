@@ -513,7 +513,8 @@ li.done .tick {
   color: #ff7b7f;
 }
 
-button.ghost {
+button.ghost,
+a.ghost {
   appearance: none;
   cursor: pointer;
   font: inherit;
@@ -524,10 +525,141 @@ button.ghost {
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
   padding: 0 16px;
+  text-decoration: none;
 }
 
-button.ghost:hover {
+button.ghost:hover,
+a.ghost:hover {
   background: rgba(255, 255, 255, 0.14);
+}
+
+.share-inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 0 16px;
+}
+
+.end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+}
+
+.end-actions .ghost {
+  min-height: 48px;
+  padding: 0 18px;
+}
+
+.brag {
+  position: absolute;
+  z-index: 5;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  pointer-events: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 8px 8px 8px 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.brag p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.brag .ghost {
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.brag-x {
+  appearance: none;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.share-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: safe center;
+  padding: 20px;
+  background: rgba(5, 6, 10, 0.62);
+  pointer-events: auto;
+}
+
+.share-card {
+  width: min(440px, 100%);
+  background: #141820;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+#share-close {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+.share-card h2 {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.share-preview {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #dfe5ee;
+  user-select: text;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-actions .ghost {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+}
+
+.share-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 13px;
+  color: var(--good);
 }
 
 .board h3 {
@@ -859,6 +991,20 @@ button.primary kbd {
     width: 56px;
     height: 56px;
   }
+  .end-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .end-actions .ghost,
+  .end-actions .primary,
+  #share-close {
+    width: 100%;
+    justify-self: stretch;
+  }
+  .brag {
+    top: 72px;
+    white-space: normal;
+  }
 }
 
 /* ---------- Phones and tablets ---------- */
@@ -1094,8 +1240,13 @@ body.touch #popups {
   top: 30%;
 }
 
-body.touch .overlay {
+body.touch .overlay,
+body.touch .share-sheet {
   padding: calc(var(--inset-t) + 16px) calc(var(--inset-r) + 16px) calc(var(--inset-b) + 16px) calc(var(--inset-l) + 16px);
+}
+
+body.touch .brag {
+  top: calc(var(--inset-t) + 108px);
 }
 
 @media (orientation: portrait) {

@@ -5,6 +5,22 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0d12" />
+    <meta name="description" content="Drive a rocket-assisted roadster up the wall, hang upside down, and kickflip a parked lineup. Free in the browser." />
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Roadster: The Ramp" />
+    <meta property="og:title" content="Roadster: The Ramp" />
+    <meta property="og:description" content="Drive up the wall. Kickflip the lineup. Free in the browser." />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A white roadster climbing a vertical ramp at dusk, thrusters lit." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Roadster: The Ramp" />
+    <meta name="twitter:description" content="Drive up the wall. Kickflip the lineup. Free in the browser." />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/og.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -42,6 +58,11 @@
 
       <div id="live-trick"></div>
       <div id="popups"></div>
+      <div id="brag" class="brag hidden">
+        <p>Run sheet complete.</p>
+        <button id="brag-share" type="button" class="ghost">Brag about it</button>
+        <button id="brag-dismiss" type="button" class="brag-x" aria-label="Dismiss">×</button>
+      </div>
 
       <div class="dash">
         <section class="panel gauge">
@@ -123,6 +144,7 @@
             <button type="button" class="ghost" data-spot="1">Go to The Kickflip</button>
           </div>
           <p class="fine" data-help-tip></p>
+          <button id="share-best" type="button" class="ghost share-inline">Share my best</button>
           <button id="help-close" class="primary">Resume <kbd class="desk">H</kbd></button>
         </div>
         <div class="col side">
@@ -146,7 +168,24 @@
         <p class="lede" id="crash-reason">You hit the ground too hard.</p>
         <div class="run-result" id="run-result"></div>
         <section class="board compact" data-board data-board-limit="5"></section>
-        <button id="retry-btn" class="primary">Reset car <kbd class="desk">R</kbd></button>
+        <div class="end-actions">
+          <button id="share-run" type="button" class="ghost">Share run</button>
+          <button id="retry-btn" class="primary">Reset car <kbd class="desk">R</kbd></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="share-sheet" class="share-sheet hidden">
+      <div class="share-card" role="dialog" aria-labelledby="share-heading">
+        <h2 id="share-heading">Share</h2>
+        <p class="share-preview" id="share-preview"></p>
+        <div class="share-actions">
+          <button type="button" id="share-copy" class="ghost">Copy text</button>
+          <a id="share-x" class="ghost" target="_blank" rel="noopener">Post on X</a>
+          <a id="share-wa" class="ghost" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <p class="share-status" id="share-status"></p>
+        <button type="button" id="share-close" class="ghost">Close</button>
       </div>
     </div>
 

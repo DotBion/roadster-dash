@@ -8,7 +8,8 @@ import { Input } from './input';
 import { GameAudio } from './audio';
 import { Particles } from './particles';
 import type { RampPath } from './track';
-import { startAnalytics, trackGameStart } from './analytics';
+import { startAnalytics, trackGameStart, trackShare } from './analytics';
+import { shareText } from './share';
 import { Leaderboard, sanitizeName, saveName, savedName, type BoardState } from './leaderboard';
 
 type ObjectiveId = 'wall' | 'inverted' | 'loopExit' | 'kickflip' | 'zero60';
@@ -75,6 +76,8 @@ const state = {
   rampSession: { wall: false, inverted: false },
   air: { active: false, time: 0, roll: 0, pitch: 0, yaw: 0, from: null as RampPath | null, fromLip: false, overLineup: false, peak: 0 },
   zero60: { armed: false, running: false, t: 0, best: null as number | null },
+  lastScore: 0,
+  standing: null as { rank: number; score: number } | null,
 };
 
 function persist() {
@@ -174,7 +177,9 @@ function renderBoards() {
       : '<p class="board-empty">No scores yet. Land a stunt and wreck (or press R) to post the first one.</p>';
     el.innerHTML = `<h3>${title}</h3>${body}${note}`;
   });
-  const myRank = boardState?.rank ?? (boardState ? boardState.entries.findIndex((e) => e.name === driver) + 1 || null : null);
+  const listed = boardState?.entries.findIndex((e) => e.name === driver) ?? -1;
+  if (boardState && listed >= 0) state.standing = { rank: listed + 1, score: boardState.entries[listed].score };
+  const myRank = boardState?.rank ?? (listed >= 0 ? listed + 1 : state.standing?.rank ?? null);
   hud.rank.textContent = myRank ? `#${myRank}` : '—';
 }
 
@@ -186,11 +191,13 @@ async function refreshBoard() {
 /** Ends the current run: banks its score on the leaderboard and starts the next run from zero. */
 async function endRun(): Promise<string> {
   const score = state.score;
+  state.lastScore = score;
   state.score = 0;
   if (score <= 0) return '';
   const result = await board.submit(driver, score);
   if (!result) return '';
   boardState = result;
+  if (result.rank && result.best) state.standing = { rank: result.rank, score: result.best };
   if (result.best !== null && result.best > state.best) {
     state.best = result.best;
     persist();
@@ -220,7 +227,7 @@ function complete(id: ObjectiveId) {
   audio.chime();
   const o = OBJECTIVES.find((x) => x.id === id)!;
   popup('Run sheet ✓', o.text, 'big');
-  if (state.done.size === OBJECTIVES.length) setTimeout(() => popup('Full demo complete', 'Fun meter: 11 out of 10', 'big'), 1200);
+  if (state.done.size === OBJECTIVES.length && !sessionStorage.getItem(BRAG_KEY)) $('brag').classList.remove('hidden');
 }
 
 // ---------- Vehicle events ----------
@@ -635,7 +642,8 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
 
-  if (state.started && (input.consume('KeyH') || (state.paused && input.consume('Escape')))) setHelp(!state.paused);
+  if (input.consume('Escape') && !$('share-sheet').classList.contains('hidden')) $('share-sheet').classList.add('hidden');
+  else if (state.started && (input.consume('KeyH') || (state.paused && input.consume('Escape')))) setHelp(!state.paused);
 
   if (state.started && !state.paused) {
     handleKeys();
@@ -714,6 +722,75 @@ $('start-form').addEventListener('submit', (e) => {
 });
 $('retry-btn').addEventListener('click', () => respawn());
 $('help-btn').addEventListener('click', () => setHelp(true));
+const BRAG_KEY = 'roadster-ramp-brag';
+
+function hideBrag() {
+  $('brag').classList.add('hidden');
+  sessionStorage.setItem(BRAG_KEY, '1');
+}
+
+function currentShare(kind: 'run' | 'best') {
+  const score = kind === 'run' ? state.lastScore : state.best;
+  const rank = state.standing && state.standing.score === score ? state.standing.rank : null;
+  return shareText({ kind, score, rank, stunts: [...state.done] });
+}
+
+function showShareSheet(text: string) {
+  $('share-preview').textContent = text;
+  $('share-status').textContent = '';
+  const q = encodeURIComponent(text);
+  $<HTMLAnchorElement>('share-x').href = `https://twitter.com/intent/tweet?text=${q}`;
+  $<HTMLAnchorElement>('share-wa').href = `https://wa.me/?text=${q}`;
+  $('share-sheet').classList.remove('hidden');
+}
+
+async function openShare(kind: 'run' | 'best') {
+  const text = currentShare(kind);
+  trackShare();
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ text });
+      hideBrag();
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+    }
+  }
+  showShareSheet(text);
+}
+
+$('share-run').addEventListener('click', () => void openShare('run'));
+$('share-best').addEventListener('click', () => void openShare('best'));
+$('brag-share').addEventListener('click', () => void openShare('best'));
+$('brag-dismiss').addEventListener('click', hideBrag);
+$('share-close').addEventListener('click', () => $('share-sheet').classList.add('hidden'));
+$('share-sheet').addEventListener('click', (e) => {
+  if (e.target === $('share-sheet')) $('share-sheet').classList.add('hidden');
+});
+$('share-copy').addEventListener('click', async () => {
+  const text = $('share-preview').textContent ?? '';
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      copied = document.execCommand('copy');
+      area.remove();
+    } catch {
+      copied = false;
+    }
+  }
+  $('share-status').textContent = copied ? 'Copied. Paste it anywhere.' : 'Select the text above and copy it.';
+  if (copied) hideBrag();
+});
 $('help-close').addEventListener('click', () => setHelp(false));
 document.querySelectorAll<HTMLButtonElement>('[data-spot]').forEach((btn) =>
   btn.addEventListener('click', () => {
