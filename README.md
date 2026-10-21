@@ -42,7 +42,7 @@ Touch devices get on-screen buttons. The HUD shows speed, G-force, altitude, pit
 
 ## Leaderboard
 
-Players enter a driver name on the start screen; it can be changed later in the controls panel (`H`). A run ends when you wreck, press `R`, or switch spawns. Its score is posted, and the next run starts from zero. Each name keeps only its best score.
+Players enter a driver name on the start screen; it can be changed later in the controls panel (`H`). A run ends when you wreck or press `R`. Its score is posted, and the next run starts from zero. `1`, `2`, and the pause-menu spawn buttons only move the car, so the current score stays. Each name keeps only its best score.
 
 - **API**: `api/leaderboard.ts` is a Vercel Function (`GET` returns the top 20, `POST { name, score }` records a run). It stores scores in a Redis sorted set through Upstash's REST API.
 - **Storage setup on Vercel**: in your Vercel project, open **Storage** (or the Marketplace), add **Upstash Redis** (the free tier is enough), and connect it to the project. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), then redeploy. Until storage is connected, the API answers `503` and the game falls back to a leaderboard saved on each player's device.

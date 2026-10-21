@@ -312,8 +312,9 @@ const listener: VehicleListener = {
 
 const vehicle = new Vehicle(world.ramps, world.colliders, listener);
 
-function respawn(index = state.spawn) {
-  if (state.started && vehicle.mode !== 'wrecked' && state.score > 0) {
+function respawn(index = state.spawn, keepScore = false) {
+  // R and the wrecked-screen reset end the run. Spawn switches (1, 2, and the pause-menu buttons) only move the car.
+  if (!keepScore && state.started && vehicle.mode !== 'wrecked' && state.score > 0) {
     const banked = state.score;
     void endRun().then((text) => text && popup(`Run banked: ${banked.toLocaleString()}`, text.replace(/<[^>]+>/g, ''), 'info'));
   }
@@ -576,8 +577,8 @@ const CONTROLS: [string[], string, string?][] = [
   [['F'], 'Fan suction on/off'],
   [['C'], 'Cycle camera'],
   [['R'], 'Reset car'],
-  [['1'], 'Spawn: The Ramp'],
-  [['2'], 'Spawn: The Kickflip'],
+  [['1'], 'Spawn: The Ramp', 'keeps your score'],
+  [['2'], 'Spawn: The Kickflip', 'keeps your score'],
   [['M'], 'Mute'],
   [['H'], 'Show / hide controls'],
 ];
@@ -614,12 +615,12 @@ function setHelp(open: boolean) {
 function handleKeys() {
   if (input.consume('KeyR')) respawn();
   if (input.consume('Digit1')) {
-    respawn(0);
-    popup('The Ramp', 'Full throttle, keep the fans on', 'info');
+    respawn(0, true);
+    popup('The Ramp', 'Full throttle, keep the fans on. Your score stays.', 'info');
   }
   if (input.consume('Digit2')) {
-    respawn(1);
-    popup('The Kickflip', 'Rolling start, hold Space at the launch line, roll with A/D', 'info');
+    respawn(1, true);
+    popup('The Kickflip', 'Rolling start, hold Space at the launch line, roll with A/D. Your score stays.', 'info');
   }
   if (input.consume('KeyF')) {
     vehicle.fans = !vehicle.fans;
