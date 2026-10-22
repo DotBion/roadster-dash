@@ -55,45 +55,48 @@ export class RoadsterModel {
   private readonly liftPlumes: THREE.Mesh[] = [];
   private readonly attPuffs: { mesh: THREE.Mesh; axis: 'x' | 'y' | 'z'; sign: number }[] = [];
   private readonly underglow: THREE.Mesh;
-  private readonly lightBar: THREE.MeshStandardMaterial;
+  private readonly lightBar: THREE.MeshBasicMaterial;
   private readonly body = new THREE.Group();
   private t = 0;
 
   constructor() {
     const paint = new THREE.MeshPhysicalMaterial({
-      color: 0xe4e7eb,
-      metalness: 0.6,
-      roughness: 0.3,
+      color: 0xd5dbe2,
+      metalness: 0.72,
+      roughness: 0.22,
       clearcoat: 1,
-      clearcoatRoughness: 0.08,
+      clearcoatRoughness: 0.06,
     });
     const glass = new THREE.MeshPhysicalMaterial({
-      color: 0x0a0d12,
-      metalness: 0.3,
-      roughness: 0.05,
+      color: 0xe0b45a,
+      metalness: 0.55,
+      roughness: 0.12,
+      transparent: true,
+      opacity: 0.86,
       clearcoat: 1,
     });
-    const carbon = new THREE.MeshStandardMaterial({ color: 0x111317, metalness: 0.4, roughness: 0.55 });
-    this.lightBar = new THREE.MeshStandardMaterial({ color: 0xff2030, emissive: 0xff1020, emissiveIntensity: 3 });
-    const headlight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe8f2ff, emissiveIntensity: 2.5 });
-    const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x9a8f80, metalness: 1, roughness: 0.3 });
+    const carbon = new THREE.MeshStandardMaterial({ color: 0x14161b, metalness: 0.5, roughness: 0.45 });
+    this.lightBar = new THREE.MeshBasicMaterial({ color: 0xff1c28 });
+    const headlight = new THREE.MeshBasicMaterial({ color: 0xf7fbff });
+    const nozzleMat = new THREE.MeshStandardMaterial({ color: 0xb7b1a8, metalness: 1, roughness: 0.28 });
 
     this.root.add(this.body);
 
     const bodyGeo = sideExtrude(
       [
-        [-2.22, 0.3],
-        [-2.26, 0.82],
-        [-1.55, 0.9],
-        [-1.1, 0.93],
-        [1.05, 0.86],
-        [1.9, 0.63],
-        [2.28, 0.43],
-        [2.22, 0.24],
-        [1.7, 0.18],
-        [-1.75, 0.18],
+        [-2.18, 0.22],
+        [-2.22, 0.68],
+        [-1.35, 0.72],
+        [-0.5, 0.84],
+        [0.2, 1.0],
+        [0.9, 0.76],
+        [1.7, 0.5],
+        [2.34, 0.34],
+        [2.24, 0.18],
+        [1.4, 0.15],
+        [-1.9, 0.15],
       ],
-      2.0,
+      2.08,
     );
     const bodyMesh = new THREE.Mesh(bodyGeo, paint);
     bodyMesh.castShadow = true;
@@ -102,81 +105,76 @@ export class RoadsterModel {
     const canopy = new THREE.Mesh(
       sideExtrude(
         [
-          [-1.45, 0.9],
-          [-0.65, 1.2],
-          [0.2, 1.22],
-          [1.1, 0.86],
+          [-0.72, 0.84],
+          [-0.05, 1.16],
+          [0.55, 1.12],
+          [1.08, 0.76],
         ],
-        1.42,
-        0.06,
+        1.22,
+        0.04,
       ),
       glass,
     );
     canopy.castShadow = true;
     this.body.add(canopy);
 
-    // Angular rear haunches inspired by the SR-71 surfacing.
+    // Flat shoulder panels and a center spine, so the body reads as facets instead of one smooth shell.
     for (const sx of [-1, 1]) {
-      const haunch = new THREE.Mesh(
+      const shoulder = new THREE.Mesh(
         sideExtrude(
           [
-            [-2.2, 0.82],
-            [-1.6, 1.0],
-            [-0.6, 0.98],
-            [0.2, 0.88],
-            [-0.2, 0.82],
+            [-2.16, 0.66],
+            [-1.2, 0.78],
+            [-0.2, 0.74],
+            [0.7, 0.58],
+            [0.15, 0.52],
           ],
-          0.3,
-          0.03,
+          0.22,
+          0.02,
         ),
         paint,
       );
-      haunch.position.x = sx * 0.82;
-      haunch.castShadow = true;
-      this.body.add(haunch);
+      shoulder.position.x = sx * 0.9;
+      shoulder.castShadow = true;
+      this.body.add(shoulder);
 
-      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.9), carbon);
-      intake.position.set(sx * 1.0, 0.52, -0.55);
-      intake.rotation.x = -0.12;
-      this.body.add(intake);
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 3.3), carbon);
+      skirt.position.set(sx * 1.04, 0.2, 0.05);
+      this.body.add(skirt);
+    }
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.035, 1.2), paint);
+    spine.position.set(0, 0.76, -1.15);
+    this.body.add(spine);
+    for (const sx of [-0.34, 0.34]) {
+      const crease = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.018, 1.25), carbon);
+      crease.position.set(sx, 0.48, 1.25);
+      crease.rotation.z = sx > 0 ? -0.15 : 0.15;
+      this.body.add(crease);
     }
 
-    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.38, 0.4), carbon);
-    diffuser.position.set(0, 0.36, -2.08);
+    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 0.28), carbon);
+    diffuser.position.set(0, 0.28, -2.12);
     this.body.add(diffuser);
 
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.045, 0.05), this.lightBar);
-    bar.position.set(0, 0.78, -2.32);
+    // One blade, corner to corner, with the plate sitting under it so the line stays unbroken.
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.055, 0.04), this.lightBar);
+    bar.position.set(0, 0.64, -2.32);
     this.body.add(bar);
 
     const plate = new THREE.Mesh(
       new THREE.PlaneGeometry(0.42, 0.14),
       new THREE.MeshStandardMaterial({ map: this.plateTexture(), roughness: 0.6 }),
     );
-    plate.position.set(0, 0.62, -2.315);
+    plate.position.set(0, 0.46, -2.26);
     plate.rotation.y = Math.PI;
     this.body.add(plate);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.035, 0.05), headlight);
-    head.position.set(0, 0.5, 2.25);
-    head.rotation.x = 0.5;
+    const lampPocket = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.11, 0.03), carbon);
+    lampPocket.position.set(0, 0.32, 2.42);
+    this.body.add(lampPocket);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.04, 0.03), headlight);
+    head.position.set(0, 0.32, 2.46);
     this.body.add(head);
-
-    // Rear wing with endplates.
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.05, 0.42), paint);
-    wing.position.set(0, 1.22, -1.95);
-    wing.rotation.x = 0.08;
-    wing.castShadow = true;
-    this.body.add(wing);
-    for (const sx of [-1, 1]) {
-      const plateEnd = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.5), paint);
-      plateEnd.position.set(sx * 1.05, 1.12, -1.95);
-      this.body.add(plateEnd);
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.36, 0.08), carbon);
-      strut.position.set(sx * 0.45, 1.02, -1.9);
-      strut.rotation.x = -0.25;
-      this.body.add(strut);
-    }
 
     const plumeMat = new THREE.MeshBasicMaterial({
       map: plumeTexture(),
@@ -188,15 +186,15 @@ export class RoadsterModel {
     const plumeGeo = new THREE.ConeGeometry(0.16, 1, 16, 1, true);
     plumeGeo.translate(0, 0.5, 0);
 
-    for (const x of [-0.72, -0.24, 0.24, 0.72]) {
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 16, 1, true), nozzleMat);
+    for (const x of [-0.42, -0.14, 0.14, 0.42]) {
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 0.12, 16, 1, true), nozzleMat);
       nozzle.rotation.x = Math.PI / 2;
-      nozzle.position.set(x, 0.38, -2.3);
+      nozzle.position.set(x, 0.27, -2.36);
       this.body.add(nozzle);
 
       const plume = new THREE.Mesh(plumeGeo, plumeMat);
       plume.rotation.x = -Math.PI / 2;
-      plume.position.set(x, 0.38, -2.34);
+      plume.position.set(x, 0.28, -2.28);
       plume.visible = false;
       this.body.add(plume);
       this.mainPlumes.push(plume);
@@ -239,14 +237,16 @@ export class RoadsterModel {
     addPuff(new THREE.Vector3(1.0, 0.45, 1.9), new THREE.Euler(0, 0, -Math.PI / 2), 'y', -1);
 
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.85 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, metalness: 0.8, roughness: 0.35 });
-    const rimAccent = new THREE.MeshStandardMaterial({ color: 0xb3121d, metalness: 0.4, roughness: 0.4 });
-    const tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.32, 28);
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.9, roughness: 0.25 });
+    const tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 28, 1, true);
     tireGeo.rotateZ(Math.PI / 2);
-    const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.34, 6);
-    rimGeo.rotateZ(Math.PI / 2);
-    const accentGeo = new THREE.TorusGeometry(0.2, 0.03, 6, 24);
-    accentGeo.rotateY(Math.PI / 2);
+    const ringGeo = new THREE.TorusGeometry(0.23, 0.02, 8, 32);
+    ringGeo.rotateY(Math.PI / 2);
+    const spokeGeo = new THREE.BoxGeometry(0.02, 0.44, 0.036);
+    const hubGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.02, 20);
+    hubGeo.rotateZ(Math.PI / 2);
+    const capGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.06, 16);
+    capGeo.rotateZ(Math.PI / 2);
 
     for (const [x, z, front] of [
       [0.9, 1.42, true],
@@ -260,10 +260,22 @@ export class RoadsterModel {
       const tire = new THREE.Mesh(tireGeo, tireMat);
       tire.castShadow = true;
       wheel.add(tire);
-      wheel.add(new THREE.Mesh(rimGeo, rimMat));
-      const accent = new THREE.Mesh(accentGeo, rimAccent);
-      accent.position.x = Math.sign(x) * 0.17;
-      wheel.add(accent);
+      const face = Math.sign(x) * 0.11;
+      const ring = new THREE.Mesh(ringGeo, rimMat);
+      ring.position.x = face;
+      wheel.add(ring);
+      const hub = new THREE.Mesh(hubGeo, tireMat);
+      hub.position.x = face;
+      wheel.add(hub);
+      for (let i = 0; i < 7; i++) {
+        const spoke = new THREE.Mesh(spokeGeo, rimMat);
+        spoke.position.x = face;
+        spoke.rotation.x = (i / 7) * Math.PI;
+        wheel.add(spoke);
+      }
+      const cap = new THREE.Mesh(capGeo, rimMat);
+      cap.position.x = Math.sign(x) * 0.13;
+      wheel.add(cap);
       pivot.add(wheel);
       this.root.add(pivot);
       this.wheels.push(wheel);
@@ -341,6 +353,6 @@ export class RoadsterModel {
 
     const glowOn = v.fans && v.mode !== 'wrecked' && v.mode !== 'air';
     (this.underglow.material as THREE.MeshBasicMaterial).opacity = glowOn ? 0.45 + Math.sin(this.t * 30) * 0.05 : 0;
-    this.lightBar.emissiveIntensity = v.mode === 'wrecked' ? (Math.sin(this.t * 12) > 0 ? 4 : 0.3) : 3;
+    this.lightBar.color.setHex(v.mode === 'wrecked' && Math.sin(this.t * 12) <= 0 ? 0x4a1014 : 0xff1c28);
   }
 }
