@@ -62,6 +62,8 @@ There are two layers, and both are private to you.
 
    Without `STATS_KEY`, the endpoint keeps recording but refuses to show the numbers.
 
+3. **Feedback**: a Feedback button on the start screen, the pause screen, and the wrecked screen. A note is a choice (bug, idea, or feels good), up to 280 characters, and a line of context (phone or desktop, the score, and which screen it came from). The driver name is included only if they tick the box. Notes are stored in the same Redis list, capped at 500, and a browser can send one every 3 minutes. Read them with the same key: `https://<your-site>/api/feedback?key=<STATS_KEY>`. Without Redis the dev server keeps notes in `.data/feedback.json`.
+
 ## Sharing
 
 Pasting the site link into iMessage, WhatsApp, Discord or X shows `public/og.png` with the title and description from `index.html`. The address in those tags is `VITE_SITE_URL` in `.env` (currently `https://roadster-dash.vercel.app`). To shoot a new card, run `npm run dev`, then `npm run og`.
@@ -90,6 +92,7 @@ Your progress and best score are saved in `localStorage`.
 - `src/leaderboard.ts`: client for the leaderboard API with the on-device fallback.
 - `api/leaderboard.ts`: the leaderboard Vercel Function and its Redis store.
 - `api/stats.ts`: private visit, visitor, game-start and share counters.
+- `api/feedback.ts`: private feedback notes.
 - `src/analytics.ts`: Vercel Web Analytics and the stats pings.
 - `src/share.ts`: the text a player shares after a run.
 - `public/og.png`: the image shown when the link is pasted into a chat. Rebuild it with `npm run og` while `npm run dev` is running.

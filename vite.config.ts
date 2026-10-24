@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { handle, redisStore, type Entry, type Store } from './api/leaderboard';
+import { fileFeedbackStore, handleFeedback, redisFeedbackStore } from './api/feedback';
 import { handleStats, redisPipeline } from './api/stats';
 
 /** Dev-only stand-in for Redis so the leaderboard works with plain `npm run dev`. */
@@ -68,6 +69,11 @@ function localApi(): Plugin {
       server.middlewares.use('/api/stats', async (req, res, next) => {
         if (!exact(req.url)) return next();
         await send(res, await handleStats(await toRequest(req), redisPipeline(), process.env.STATS_KEY));
+      });
+      const feedback = redisFeedbackStore() ?? fileFeedbackStore(path.resolve('.data/feedback.json'));
+      server.middlewares.use('/api/feedback', async (req, res, next) => {
+        if (!exact(req.url)) return next();
+        await send(res, await handleFeedback(await toRequest(req), feedback, process.env.STATS_KEY));
       });
     },
   };

@@ -3,7 +3,7 @@ import { inject } from '@vercel/analytics';
 const ENDPOINT = `${import.meta.env.BASE_URL}api/stats`;
 const ID_KEY = 'roadster-ramp-visitor';
 
-function visitorId() {
+export function visitorId() {
   let id = localStorage.getItem(ID_KEY);
   if (!id) {
     id = crypto.randomUUID();

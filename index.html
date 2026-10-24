@@ -128,6 +128,7 @@
             <p class="field-hint" data-name-hint>Your name goes on the leaderboard. Up to 16 letters, numbers, spaces, dots, dashes or underscores.</p>
             <button id="start-btn" type="submit" class="primary">Start engine</button>
           </form>
+          <button id="feedback-start" type="button" class="ghost feedback-quiet">Feedback</button>
           <section class="board" data-board></section>
         </div>
       </div>
@@ -144,7 +145,10 @@
             <button type="button" class="ghost" data-spot="1">Go to The Kickflip</button>
           </div>
           <p class="fine" data-help-tip></p>
-          <button id="share-best" type="button" class="ghost share-inline">Share my best</button>
+          <div class="sheet-actions">
+            <button id="share-best" type="button" class="ghost share-inline">Share my best</button>
+            <button id="feedback-pause" type="button" class="ghost share-inline">Feedback</button>
+          </div>
           <button id="help-close" class="primary">Resume <kbd class="desk">H</kbd></button>
         </div>
         <div class="col side">
@@ -169,10 +173,38 @@
         <div class="run-result" id="run-result"></div>
         <section class="board compact" data-board data-board-limit="5"></section>
         <div class="end-actions">
+          <button id="feedback-crash" type="button" class="ghost">Feedback</button>
           <button id="share-run" type="button" class="ghost">Share run</button>
           <button id="retry-btn" class="primary">Reset car <kbd class="desk">R</kbd></button>
         </div>
       </div>
+    </div>
+
+    <div id="feedback-sheet" class="share-sheet hidden">
+      <form id="feedback-form" class="share-card feedback-card" role="dialog" aria-labelledby="feedback-heading">
+        <div id="feedback-compose">
+          <h2 id="feedback-heading">Feedback</h2>
+          <p class="feedback-title">Tell me what broke</p>
+          <p class="feedback-lede">A sentence is enough. No email.</p>
+          <div class="feedback-kinds" role="group" aria-label="What kind of note">
+            <button type="button" class="ghost" data-kind="bug" aria-pressed="false">Bug</button>
+            <button type="button" class="ghost" data-kind="idea" aria-pressed="false">Idea</button>
+            <button type="button" class="ghost" data-kind="good" aria-pressed="false">Feels good</button>
+          </div>
+          <textarea id="feedback-text" maxlength="280" rows="4" placeholder="The phone buttons cover the score." autocomplete="off"></textarea>
+          <label class="feedback-name"><input id="feedback-include-name" type="checkbox" /> Include my driver name</label>
+          <p class="feedback-meta" id="feedback-meta"></p>
+          <p class="share-status" id="feedback-status"></p>
+          <div class="feedback-actions">
+            <button type="button" id="feedback-close" class="ghost">Close</button>
+            <button type="submit" id="feedback-send" class="primary" disabled>Send</button>
+          </div>
+        </div>
+        <div id="feedback-thanks" class="hidden">
+          <h2>Feedback</h2>
+          <p class="feedback-title">Got it.</p>
+        </div>
+      </form>
     </div>
 
     <div id="share-sheet" class="share-sheet hidden">

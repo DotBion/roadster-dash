@@ -662,6 +662,135 @@ a.ghost:hover {
   color: var(--good);
 }
 
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.feedback-quiet {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 40px;
+}
+
+#feedback-sheet {
+  overflow: auto;
+  padding:
+    max(20px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+}
+
+.feedback-card {
+  width: min(440px, 100%);
+}
+
+.feedback-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.feedback-lede {
+  margin: 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.feedback-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback-kinds .ghost {
+  min-height: 42px;
+  padding: 0 16px;
+}
+
+.feedback-kinds .ghost.on {
+  background: #f2f4f7;
+  color: #141820;
+  border-color: #f2f4f7;
+}
+
+#feedback-text {
+  width: 100%;
+  min-height: 96px;
+  max-height: 36vh;
+  resize: vertical;
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#feedback-text::placeholder {
+  color: #6e7786;
+}
+
+.feedback-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.feedback-name input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.feedback-meta {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.feedback-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.feedback-actions .ghost,
+.feedback-actions .primary {
+  min-height: 48px;
+}
+
+.feedback-actions .primary {
+  padding: 0 22px;
+}
+
+button.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
+#feedback-status.error {
+  color: #ff7b7f;
+}
+
 .board h3 {
   margin: 0 0 10px;
   font-size: 12px;
@@ -997,9 +1126,16 @@ button.primary kbd {
   }
   .end-actions .ghost,
   .end-actions .primary,
-  #share-close {
+  #share-close,
+  .feedback-actions .ghost,
+  .feedback-actions .primary {
     width: 100%;
     justify-self: stretch;
+  }
+  .feedback-actions,
+  .sheet-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
   .brag {
     top: 72px;

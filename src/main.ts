@@ -8,7 +8,7 @@ import { Input } from './input';
 import { GameAudio } from './audio';
 import { Particles } from './particles';
 import type { RampPath } from './track';
-import { startAnalytics, trackGameStart, trackShare } from './analytics';
+import { startAnalytics, trackGameStart, trackShare, visitorId } from './analytics';
 import { shareText } from './share';
 import { Leaderboard, sanitizeName, saveName, savedName, type BoardState } from './leaderboard';
 
@@ -643,7 +643,10 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
 
-  if (input.consume('Escape') && !$('share-sheet').classList.contains('hidden')) $('share-sheet').classList.add('hidden');
+  if (!$('feedback-sheet').classList.contains('hidden')) {
+    if (input.consume('Escape')) closeFeedback();
+    input.clearPressed();
+  } else if (input.consume('Escape') && !$('share-sheet').classList.contains('hidden')) $('share-sheet').classList.add('hidden');
   else if (state.started && (input.consume('KeyH') || (state.paused && input.consume('Escape')))) setHelp(!state.paused);
 
   if (state.started && !state.paused) {
@@ -793,6 +796,144 @@ $('share-copy').addEventListener('click', async () => {
   if (copied) hideBrag();
 });
 $('help-close').addEventListener('click', () => setHelp(false));
+
+const FEEDBACK_AT = 'roadster-ramp-feedback-at';
+const FEEDBACK_COOL = 3 * 60 * 1000;
+type FeedbackWhere = 'start' | 'paused' | 'wrecked';
+type FeedbackKind = 'bug' | 'idea' | 'good';
+let feedbackWhere: FeedbackWhere = 'start';
+let feedbackKind: FeedbackKind | null = null;
+let feedbackPausedGame = false;
+let feedbackThanks = 0;
+
+function feedbackCooled() {
+  return Date.now() - Number(localStorage.getItem(FEEDBACK_AT) || 0) < FEEDBACK_COOL;
+}
+
+function feedbackScore(where: FeedbackWhere) {
+  if (where === 'start') return null;
+  return where === 'wrecked' ? state.lastScore : state.score;
+}
+
+function feedbackMeta(where: FeedbackWhere) {
+  const place = where === 'start' ? 'start screen' : where;
+  const score = feedbackScore(where);
+  const scoreBit = score === null ? '' : `score ${score.toLocaleString()}, `;
+  return `Sends with this: ${touchUI ? 'phone' : 'desktop'}, ${scoreBit}${place}.`;
+}
+
+function refreshFeedbackSend() {
+  const text = $<HTMLTextAreaElement>('feedback-text').value.trim();
+  $<HTMLButtonElement>('feedback-send').disabled = feedbackCooled() || (!feedbackKind && !text);
+}
+
+function closeFeedback() {
+  window.clearTimeout(feedbackThanks);
+  $('feedback-sheet').classList.add('hidden');
+  if (feedbackPausedGame) {
+    state.paused = false;
+    feedbackPausedGame = false;
+  }
+}
+
+function openFeedback(where: FeedbackWhere) {
+  feedbackWhere = where;
+  $('feedback-compose').classList.remove('hidden');
+  $('feedback-thanks').classList.add('hidden');
+  $('feedback-meta').textContent = feedbackMeta(where);
+  const status = $('feedback-status');
+  const cooled = feedbackCooled();
+  status.textContent = cooled ? 'Got one a moment ago. Give it a few minutes.' : '';
+  status.classList.toggle('error', cooled);
+  refreshFeedbackSend();
+  if (state.started && !state.paused) {
+    state.paused = true;
+    feedbackPausedGame = true;
+    input.clearPressed();
+  }
+  $('feedback-sheet').classList.remove('hidden');
+  if (!touchUI) $<HTMLTextAreaElement>('feedback-text').focus();
+}
+
+function setFeedbackKind(kind: FeedbackKind) {
+  feedbackKind = feedbackKind === kind ? null : kind;
+  document.querySelectorAll<HTMLButtonElement>('#feedback-form [data-kind]').forEach((btn) => {
+    const on = btn.dataset.kind === feedbackKind;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  refreshFeedbackSend();
+}
+
+$('feedback-start').addEventListener('click', () => openFeedback('start'));
+$('feedback-pause').addEventListener('click', () => openFeedback('paused'));
+$('feedback-crash').addEventListener('click', () => openFeedback('wrecked'));
+$('feedback-close').addEventListener('click', closeFeedback);
+$('feedback-sheet').addEventListener('click', (e) => {
+  if (e.target === $('feedback-sheet')) closeFeedback();
+});
+$('feedback-sheet').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeFeedback();
+  }
+});
+$<HTMLTextAreaElement>('feedback-text').addEventListener('input', refreshFeedbackSend);
+document.querySelectorAll<HTMLButtonElement>('#feedback-form [data-kind]').forEach((btn) =>
+  btn.addEventListener('click', () => setFeedbackKind(btn.dataset.kind as FeedbackKind)),
+);
+$('feedback-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $<HTMLTextAreaElement>('feedback-text').value.trim();
+  if (feedbackCooled() || (!feedbackKind && !text)) return;
+  const send = $<HTMLButtonElement>('feedback-send');
+  const status = $('feedback-status');
+  send.disabled = true;
+  status.textContent = '';
+  status.classList.remove('error');
+  const includeName = $<HTMLInputElement>('feedback-include-name').checked;
+  const name = includeName ? sanitizeName(driver) || sanitizeName($<HTMLInputElement>('driver-name').value) : null;
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: visitorId(),
+        kind: feedbackKind,
+        text,
+        device: touchUI ? 'phone' : 'desktop',
+        screen: `${Math.round(window.innerWidth)}x${Math.round(window.innerHeight)}`,
+        where: feedbackWhere,
+        score: feedbackScore(feedbackWhere),
+        ...(name ? { name } : {}),
+      }),
+    });
+    if (res.status === 429) {
+      localStorage.setItem(FEEDBACK_AT, String(Date.now()));
+      status.textContent = 'Got one a moment ago. Give it a few minutes.';
+      status.classList.add('error');
+      refreshFeedbackSend();
+      return;
+    }
+    if (!res.ok) {
+      status.textContent = "Couldn't send. Try again.";
+      status.classList.add('error');
+      refreshFeedbackSend();
+      return;
+    }
+    localStorage.setItem(FEEDBACK_AT, String(Date.now()));
+    $<HTMLTextAreaElement>('feedback-text').value = '';
+    $<HTMLInputElement>('feedback-include-name').checked = false;
+    if (feedbackKind) setFeedbackKind(feedbackKind);
+    $('feedback-compose').classList.add('hidden');
+    $('feedback-thanks').classList.remove('hidden');
+    feedbackThanks = window.setTimeout(closeFeedback, 900);
+  } catch {
+    status.textContent = "Couldn't send. Try again.";
+    status.classList.add('error');
+    refreshFeedbackSend();
+  }
+});
 document.querySelectorAll<HTMLButtonElement>('[data-spot]').forEach((btn) =>
   btn.addEventListener('click', () => {
     setHelp(false);
