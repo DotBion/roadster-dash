@@ -4,19 +4,21 @@
  * GET requires the same STATS_KEY as /api/stats and returns the newest notes.
  * Notes live in the same Upstash Redis database as the leaderboard, capped at 500.
  * One note per browser every 3 minutes. No IP addresses are stored.
+ *
+ * This file is a Vercel function. It stays self-contained, like api/stats.ts:
+ * importing another file in api/ made the function crash on start.
  */
-
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { cleanName, MAX_SCORE } from './leaderboard';
-import { redisPipeline, type Pipeline } from './stats';
 
 const KEY = 'roadster:feedback';
 const CAP = 500;
 const COOL_SEC = 180;
+const MAX_SCORE = 250_000;
 const KINDS = ['bug', 'idea', 'good'] as const;
 const WHERES = ['start', 'paused', 'wrecked'] as const;
 const DEVICES = ['phone', 'desktop'] as const;
+
+type Command = (string | number)[];
+type Pipeline = (commands: Command[]) => Promise<unknown[]>;
 
 export type FeedbackKind = (typeof KINDS)[number];
 export type FeedbackWhere = (typeof WHERES)[number];
@@ -42,6 +44,36 @@ export interface FeedbackStore {
   list(limit: number): Promise<FeedbackNote[]>;
 }
 
+function redisPipeline(): Pipeline | null {
+  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  return async (commands) => {
+    const res = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(commands),
+    });
+    if (!res.ok) throw new Error(`Redis responded ${res.status}`);
+    const out = (await res.json()) as { result?: unknown; error?: string }[];
+    return out.map((r) => {
+      if (r.error) throw new Error(r.error);
+      return r.result;
+    });
+  };
+}
+
+function cleanName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N} ._-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 16);
+  return name.length > 0 ? name : null;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), {
     status,
@@ -65,11 +97,7 @@ export function parseFeedback(body: unknown): FeedbackInput | null {
     if (typeof b.score !== 'number' || !Number.isInteger(b.score) || b.score < 0 || b.score > MAX_SCORE) return null;
     score = b.score;
   }
-  let name: string | null = null;
-  if (typeof b.name === 'string' && b.name.trim()) {
-    name = cleanName(b.name);
-    if (!name) return null;
-  }
+  const name = typeof b.name === 'string' && b.name.trim() ? cleanName(b.name) : null;
   return {
     id,
     kind,
@@ -87,19 +115,16 @@ export function redisFeedbackStore(redis: Pipeline | null = redisPipeline()): Fe
   return {
     async submit(note) {
       const coolKey = `${KEY}:cool:${note.id}`;
-      const cool = await redis([['SET', coolKey, '1', 'NX', 'EX', COOL_SEC]]);
-      if (cool[0] !== 'OK') return 'rate';
+      const [existing] = await redis([['GET', coolKey]]);
+      if (existing) return 'rate';
       const stored: FeedbackNote = { ...note, at: new Date().toISOString() };
       if (!stored.name) delete stored.name;
-      try {
-        await redis([
-          ['LPUSH', KEY, JSON.stringify(stored)],
-          ['LTRIM', KEY, 0, CAP - 1],
-        ]);
-      } catch (err) {
-        await redis([['DEL', coolKey]]).catch(() => {});
-        throw err;
-      }
+      await redis([
+        ['SET', coolKey, '1'],
+        ['EXPIRE', coolKey, COOL_SEC],
+        ['LPUSH', KEY, JSON.stringify(stored)],
+        ['LTRIM', KEY, 0, CAP - 1],
+      ]);
       return 'ok';
     },
     async list(limit) {
@@ -114,38 +139,6 @@ export function redisFeedbackStore(redis: Pipeline | null = redisPipeline()): Fe
           return [];
         }
       });
-    },
-  };
-}
-
-type FileData = { notes: FeedbackNote[]; cool: Record<string, number> };
-
-export function fileFeedbackStore(file: string): FeedbackStore {
-  const load = async (): Promise<FileData> => {
-    try {
-      const data = JSON.parse(await readFile(file, 'utf8')) as Partial<FileData>;
-      return { notes: Array.isArray(data.notes) ? data.notes : [], cool: data.cool ?? {} };
-    } catch {
-      return { notes: [], cool: {} };
-    }
-  };
-  return {
-    async submit(note) {
-      const data = await load();
-      const now = Date.now();
-      if ((data.cool[note.id] ?? 0) > now) return 'rate';
-      const stored: FeedbackNote = { ...note, at: new Date(now).toISOString() };
-      if (!stored.name) delete stored.name;
-      data.notes.unshift(stored);
-      data.notes = data.notes.slice(0, CAP);
-      data.cool[note.id] = now + COOL_SEC * 1000;
-      for (const [id, until] of Object.entries(data.cool)) if (until <= now) delete data.cool[id];
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, JSON.stringify(data, null, 2));
-      return 'ok';
-    },
-    async list(limit) {
-      return (await load()).notes.slice(0, limit);
     },
   };
 }

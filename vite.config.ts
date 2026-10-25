@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { handle, redisStore, type Entry, type Store } from './api/leaderboard';
-import { fileFeedbackStore, handleFeedback, redisFeedbackStore } from './api/feedback';
+import { handleFeedback, redisFeedbackStore } from './api/feedback';
+import { fileFeedbackStore } from './dev/feedbackFile';
 import { handleStats, redisPipeline } from './api/stats';
 
 /** Dev-only stand-in for Redis so the leaderboard works with plain `npm run dev`. */
