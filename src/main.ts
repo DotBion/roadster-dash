@@ -816,10 +816,8 @@ function feedbackScore(where: FeedbackWhere) {
 }
 
 function feedbackMeta(where: FeedbackWhere) {
-  const place = where === 'start' ? 'start screen' : where;
   const score = feedbackScore(where);
-  const scoreBit = score === null ? '' : `score ${score.toLocaleString()}, `;
-  return `Sends with this: ${touchUI ? 'phone' : 'desktop'}, ${scoreBit}${place}.`;
+  return score ? `Includes your score of ${score.toLocaleString()}.` : '';
 }
 
 function refreshFeedbackSend() {
@@ -830,6 +828,7 @@ function refreshFeedbackSend() {
 function closeFeedback() {
   window.clearTimeout(feedbackThanks);
   $('feedback-sheet').classList.add('hidden');
+  document.body.classList.remove('feedback-open');
   if (feedbackPausedGame) {
     state.paused = false;
     feedbackPausedGame = false;
@@ -840,7 +839,9 @@ function openFeedback(where: FeedbackWhere) {
   feedbackWhere = where;
   $('feedback-compose').classList.remove('hidden');
   $('feedback-thanks').classList.add('hidden');
-  $('feedback-meta').textContent = feedbackMeta(where);
+  const meta = feedbackMeta(where);
+  $('feedback-meta').textContent = meta;
+  $('feedback-meta').classList.toggle('hidden', !meta);
   const status = $('feedback-status');
   const cooled = feedbackCooled();
   status.textContent = cooled ? 'Got one a moment ago. Give it a few minutes.' : '';
@@ -851,6 +852,7 @@ function openFeedback(where: FeedbackWhere) {
     feedbackPausedGame = true;
     input.clearPressed();
   }
+  document.body.classList.add('feedback-open');
   $('feedback-sheet').classList.remove('hidden');
   if (!touchUI) $<HTMLTextAreaElement>('feedback-text').focus();
 }

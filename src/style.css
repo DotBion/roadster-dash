@@ -674,8 +674,13 @@ a.ghost:hover {
   min-height: 40px;
 }
 
+body.feedback-open .overlay {
+  visibility: hidden;
+}
+
 #feedback-sheet {
   overflow: auto;
+  background: rgba(5, 6, 10, 0.84);
   padding:
     max(20px, env(safe-area-inset-top))
     max(20px, env(safe-area-inset-right))
@@ -784,6 +789,13 @@ button.primary:disabled {
   cursor: default;
   transform: none;
   filter: none;
+  box-shadow: none;
+}
+
+#feedback-send:disabled {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+  color: #8b93a1;
   box-shadow: none;
 }
 
